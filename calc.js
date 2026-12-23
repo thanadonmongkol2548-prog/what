@@ -13,7 +13,8 @@
     chili: { n: 'พริก', c: '#c0694a', rs: 1, ps: 0.5, kc: 1.05, cov: 75, root: 0.5, p: 0.3, m0: 10, len: 6, sys: 'drip' },
     tomato: { n: 'มะเขือเทศ', c: '#c97f5a', rs: 1.2, ps: 0.5, kc: 1.15, cov: 75, root: 0.6, p: 0.4, m0: 10, len: 4, sys: 'drip' },
     leaf: { n: 'ผักใบ', c: '#86b85c', rs: 0.25, ps: 0.25, kc: 1, cov: 85, root: 0.3, p: 0.3, m0: 0, len: 12, sys: 'mini' },
-    rice: { n: 'ข้าวนาปรัง', c: '#a9c46a', rs: 0.25, ps: 0.25, kc: 1.2, cov: 100, root: 0.4, p: 0.2, m0: 11, len: 4, sys: 'flood' }
+    rice: { n: 'ข้าวนาปรัง', c: '#a9c46a', rs: 0.25, ps: 0.25, kc: 1.2, cov: 100, root: 0.4, p: 0.2, m0: 11, len: 4, sys: 'flood' },
+    other: { n: 'พืชอื่น (กรอกค่าเอง)', c: '#8c9a72' }
   };
   const USES = {
     pond: { n: 'บ่อเก็บน้ำ', c: '#3f8fb5' }, house: { n: 'อาคาร / ที่พัก', c: '#a58d78' },
@@ -90,6 +91,7 @@
     return eto * z.kc * kr + (z.sys === 'flood' ? SOILS[S.soil].perc : 0);
   }
   function design(z, S) {
+    if (z.sys === 'flood') z = { ...z, h: SYS.flood.h };
     const A = area(z.pts), sys = SYS[z.sys], soil = SOILS[S.soil], src = S.src, w = [], ea = z.ea / 100;
     const eto = Math.max(...S.eto.filter((_, m) => active(z, m))), net = need(z, S, eto), gross = net * z.int / ea, V = gross * A / 1000;
     const raw = soil.aw * z.root * z.p * sys.pw, imax = raw / net, plants = Math.floor(A / (z.rs * z.ps));

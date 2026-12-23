@@ -10,11 +10,11 @@
     if (FERT[comp]) use(comp, Math.min(...FERT[comp].k.map((v, i) => v ? r[i] / v : Infinity)));
     use('f18', Math.min(r[1] / .46, r[0] / .18)); use('f046', r[1] / .46); use('f46', r[0] / .46); use('f60', r[2] / .6); return out;
   }
-  function fert(z, S) {
+  function fert(z, S, inj = true) {
     const A = C.area(z.pts), a = A / 1600, lv = k => LEVEL[z[k]][1], need = [z.fn * lv('so'), z.fp * lv('sp'), z.fk * lv('sk')], perRai = mix(need, z.fc), kg = {}; let tot = 0;
     for (const k in perRai) { kg[k] = perRai[k] * a; tot += kg[k] }
     const plants = Math.max(1, Math.floor(A / z.rs / z.ps)), one = tot / z.fs, R = { a, need, perRai, kg, tot, one, plants, gram: one * 1000 / plants, w: [] };
-    if (z.sys !== 'flood') {
+    if (inj && z.sys !== 'flood') {
       const d = C.design(z, S), h = d.t * .5, set = one / d.sets; Object.assign(R, { set, h, inj: S.tank / h, stock: set * 1000 / S.tank, ppm: set * 1000 / (d.Q * h) });
       const bad = Object.keys(kg).filter(k => !FERT[k].sol); if (bad.length) R.w.push(`${bad.map(k => FERT[k].n).join(', ')} ละลายไม่หมด ใช้หว่านหรือฝังแทน ไม่ควรผสมลงระบบน้ำ`);
       if (R.stock > 200) R.w.push(`น้ำปุ๋ยในถังเข้มข้น ${R.stock.toFixed(0)} กรัม/ลิตร อาจละลายไม่หมด ใช้ถังใหญ่ขึ้นหรือแบ่งใส่หลายครั้งขึ้น`);
@@ -46,5 +46,28 @@
     const hrs = cr.reduce((s, [z, r]) => s + r.total / z.int, 0), save = P.vs === 'diesel' ? year * .35 * S.mach.fuel : year * S.tariff, cost = kwp * P.cost;
     return { day, kE, kP, kw, n, lo, hi, ns, np, N, kwp, area: N * 2.6 * 1.5, sup: S.psh.map(h => kwp * h * pr), year, hrs, save, cost, pay: cost / save, vmp: ns * P.vmp * .88, voc: ns * P.voc * 1.05 };
   }
-  Object.assign(C, { NPK, FERT, LEVEL, mix, fert, OPS, mach, PSH, solar });
+  /* ช่องที่ต้องมีค่าก่อนคำนวณแต่ละผล คืนรายการ { k ช่อง, z แปลง, v ค่า } ช่องว่างคือ null หรือ '' */
+  const at = (o, k) => k.split('.').reduce((a, b) => a?.[b], o), M12 = [...Array(12).keys()];
+  const S_ = (S, ks) => ks.map(k => ({ k, v: at(S, k) })), Z_ = (z, ks) => ks.map(k => ({ k: 'z.' + k, z: z.id, v: z[k] })), mon = (p, ms = M12) => ms.map(m => p + '.' + m);
+  const cropsOf = S => S.zones.filter(z => z.use === 'crop'), noCrop = [{ k: 'nocrop', v: null }], uses = S => S.zones.flatMap(z => Z_(z, ['use'])); // แปลงที่ยังไม่ระบุการใช้ทำให้ยอดรวมทั้งฟาร์มยังสรุปไม่ได้
+  const water = z => ['crop', 'm0', 'len', 'kc', 'sys', ...(z.sys === 'drip' || z.sys === 'mini' ? ['cov'] : []), 'ea'];
+  const months = z => z.m0 == null || z.len == null ? M12 : M12.filter(m => C.active(z, m));
+  const REQ = {
+    farm: S => [{ k: 'farm', v: S.farm.length || null }],
+    plan: S => [...REQ.farm(S), ...S.zones.flatMap(z => [...Z_(z, ['use']), ...(z.use === 'crop' ? Z_(z, ['crop', 'rs', 'ps', 'm0', 'len']) : z.use === 'pond' ? Z_(z, ['d', 'slope']) : [])])],
+    design: (z, S) => [...Z_(z, [...water(z), 'rs', 'ps', 'int', 'dz', ...(z.sys === 'flood' ? ['hrs'] : ['root', 'p', 'q', 'h', 'se', 'sl', 'sets', 'ang', 'feed'])]), ...S_(S, ['soil', 'qsrc', 'hours', 'suction', 'eff', 'src', ...mon('eto', months(z))])],
+    demand: (z, S) => [...Z_(z, water(z)), ...S_(S, [...(z.sys === 'flood' ? ['soil'] : []), ...mon('eto'), ...mon('rain')])],
+    designs: S => cropsOf(S).length ? [...uses(S), ...cropsOf(S).flatMap(z => REQ.design(z, S))] : noCrop,
+    balance(S) {
+      const cr = cropsOf(S), po = S.zones.filter(z => z.use === 'pond'); if (!cr.length && !po.length) return noCrop;
+      return [...uses(S), ...cr.flatMap(z => REQ.demand(z, S)), ...po.flatMap(z => Z_(z, ['d', 'slope'])), ...S_(S, [...mon('eto'), ...mon('rain'), 'inflow', 'catch', ...(S.catch === 0 ? [] : ['runoff']), ...(po.length ? ['seep'] : [])])];
+    },
+    fert: z => Z_(z, ['rs', 'ps', 'fn', 'so', 'fp', 'sp', 'fk', 'sk', 'fc', 'fs']),
+    ferts: S => cropsOf(S).length ? [...uses(S), ...cropsOf(S).flatMap(z => REQ.fert(z))] : noCrop,
+    inject: (z, S) => [...S_(S, ['tank']), ...REQ.design(z, S)],
+    mach: S => !cropsOf(S).length ? noCrop : [...uses(S), ...(S.ops.length ? S.ops.flatMap((o, i) => S_(S, ['op', 'on', 'n', 'w', 's', 'e', 'd', 'hire'].map(k => `ops.${i}.${k}`))) : [{ k: 'ops', v: null }]), ...S_(S, ['hp', 'price', 'life', 'int', 'fuel', 'wage', 'hd'].map(k => 'mach.' + k)), ...(S.ops.some(o => o.op && !OPS[o.op].pto) ? S_(S, ['soil']) : [])],
+    solar: S => !cropsOf(S).length ? noCrop : [...uses(S), ...S_(S, ['wp', 'cost', 'vmp', 'voc', 'vmin', 'vmax', 'pr', 'vs'].map(k => 'sol.' + k)), ...S_(S, mon('psh')), ...(S.sol.vs === 'diesel' ? S_(S, ['mach.fuel']) : S.sol.vs === 'grid' ? S_(S, ['tariff']) : []), ...cropsOf(S).flatMap(z => [...REQ.design(z, S), ...REQ.demand(z, S)])]
+  };
+  const gap = items => { const seen = new Set(); return items.filter(o => (o.v == null || o.v === '') && !seen.has(o.k + (o.z || '')) && seen.add(o.k + (o.z || ''))) };
+  Object.assign(C, { REQ, gap, NPK, FERT, LEVEL, mix, fert, OPS, mach, PSH, solar });
 })(Calc);
