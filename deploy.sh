@@ -17,10 +17,14 @@ NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 gcloud projects add-iam-policy-binding "$PROJECT" \
   --member "serviceAccount:$NUMBER-compute@developer.gserviceaccount.com" \
   --role roles/run.builder --condition=None --quiet >/dev/null
-gcloud run deploy "$SERVICE" --source . --project "$PROJECT" --region "$REGION" \
+# สิทธิ์ใหม่ใช้เวลากว่าจะมีผล จึงลองซ้ำได้
+deploy() {
+  gcloud run deploy "$SERVICE" --source . --project "$PROJECT" --region "$REGION" \
   --allow-unauthenticated --port 8080 --cpu 1 --memory 256Mi \
   --min-instances 0 --max-instances 2 --quiet
-URL="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format='value(status.url)')"
+}
+deploy || { echo "ยังไม่สำเร็จ รอสิทธิ์มีผล 2 นาทีแล้วลองอีกครั้ง"; sleep 120; deploy; }
+URL="https://$SERVICE-$NUMBER.$REGION.run.app"
 echo
 echo "เสร็จแล้ว: $URL/"
 echo "ใส่ลิงก์นี้ใน Site URL และ Redirect URLs ของ Supabase"
