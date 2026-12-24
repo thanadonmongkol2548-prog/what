@@ -1,5 +1,5 @@
 FROM nginx:1.28-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY index.html app.js calc.js extra.js cloud.js config.js icon.svg /usr/share/nginx/html/
+COPY index.html app.js calc.js extra.js agri.js tools.js cloud.js config.js icon.svg /usr/share/nginx/html/
 COPY vendor /usr/share/nginx/html/vendor
 EXPOSE 8080

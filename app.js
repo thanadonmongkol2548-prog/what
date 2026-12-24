@@ -10,7 +10,7 @@ const PRICED = ['drip', 'mini', 'spr', 'PE 16 มม.', 'PE 20 มม.', 'PE 25 
 const nul = ks => Object.fromEntries(ks.map(k => [k, null])), SEL = ['use', 'crop', 'sys', 'feed', 'so', 'sp', 'sk', 'fc'];
 const mk = (id, name, pts, use = '') => ({ id, name, pts, ...Object.fromEntries(SEL.map(k => [k, ''])), ...nul(Object.keys(LIM)), use });
 const newOp = () => ({ op: '', on: '', ...nul(Object.keys(OL)) }), FARM = ['qsrc', 'hours', 'suction', 'eff', 'tariff', 'catch', 'runoff', 'inflow', 'seep', 'tank'];
-const base = () => ({ name: 'โครงการใหม่', farm: [], src: null, soil: '', clim: '', ...nul(FARM), eto: Array(12).fill(null), rain: Array(12).fill(null), psh: Array(12).fill(null), bg: null, mach: nul(Object.keys(GL.mach)), sol: { ...nul(Object.keys(GL.sol)), vs: '' }, ops: [], price: {}, zones: [] });
+const base = () => ({ name: 'โครงการใหม่', farm: [], src: null, soil: '', clim: '', ...nul(FARM), eto: Array(12).fill(null), rain: Array(12).fill(null), psh: Array(12).fill(null), bg: null, mach: nul(Object.keys(GL.mach)), sol: { ...nul(Object.keys(GL.sol)), vs: '' }, ops: [], price: {}, tools: Tools.base(), zones: [] });
 // ค่าอ้างอิงของช่อง k (มีเฉพาะเมื่อเลือกพืช วิธีให้น้ำ ภาค หรืองานแล้ว) ใส่ให้ก็ต่อเมื่อผู้ใช้กดปุ่ม
 const CK = ['rs', 'ps', 'kc', 'cov', 'root', 'p', 'm0', 'len'], NK = ['fn', 'fp', 'fk'], WK = ['q', 'h', 'ea', 'se', 'sl'];
 function ref(k, z = zone(), o = S) {
@@ -20,7 +20,7 @@ function ref(k, z = zone(), o = S) {
     if (z.sys === 'flood') return b === 'ea' ? s.ea : undefined; if (['q', 'h', 'ea'].includes(b)) return s[b];
     if (b === 'se') return s.se || (z.ps ? Math.max(z.ps, 3) : undefined); if (b === 'sl') return s.sl || (z.rs ? (z.sys === 'mini' ? Math.max(z.rs, 3) : z.rs) : undefined); return;
   }
-  if (a === 'eto' || a === 'rain') return CLIM[o.clim]?.[a][b]; if (a === 'psh') return C.PSH[o.clim]?.[b]; if (a === 'ops' && 'wsed'.includes(c)) return C.OPS[o.ops[b].op]?.[c]; if (k === 'sol.pr') return 75;
+  if (a === 'eto' || a === 'rain') return CLIM[o.clim]?.[a][b]; if (a === 'psh') return C.PSH[o.clim]?.[b]; if (a === 'ops' && 'wsed'.includes(c)) return C.OPS[o.ops[b].op]?.[c]; if (k === 'sol.pr') return 75; if (a === 'tools') return Tools.ref(b, c, o);
 }
 const get = k => { const s = k.split('.'); return s[0] === 'z' ? zone()?.[s[1]] : s.reduce((o, x) => o?.[x], S) }, put = (k, v) => { const s = k.split('.'); if (s[0] === 'z') zone()[s[1]] = v; else s.slice(0, -1).reduce((o, x) => o[x], S)[s[s.length - 1]] = v };
 const refBtn = (keys, t) => `<button type="button" data-a="ref" data-keys="${keys.join()}">${t}</button>`, M12 = p => MON.map((_, i) => p + '.' + i);
@@ -33,6 +33,7 @@ function norm(o) {
   for (const k of FARM) r[k] = num(o[k], k === 'qsrc' || k === 'hours' ? .1 : k === 'eff' || k === 'tank' ? 1 : 0);
   for (const g in GL) for (const k in GL[g]) r[g][k] = num(o[g]?.[k], ...GL[g][k]); r.sol.vs = pick(o.sol?.vs, { grid: 1, diesel: 1 });
   r.psh = r.psh.map((_, i) => num(o.psh?.[i], .5, 9)); for (const k of ['eto', 'rain']) r[k] = r[k].map((_, i) => num(o[k]?.[i], 0, 2000));
+  r.tools = Tools.norm(o.tools, num);
   const b = o.bg; r.bg = b && +b.w > 0 && +b.h > 0 && +b.m > 0 ? { x: num(b.x) ?? 0, y: num(b.y) ?? 0, w: +b.w, h: +b.h, m: +b.m, rot: num(b.rot, -180, 180) ?? 0, op: num(b.op, 10, 100) ?? 100 } : null;
   for (const k of PRICED) { const v = num(o.price?.[k], 0); if (v != null) r.price[k] = v }
   r.zones = o.zones.filter(z => z && poly(z.pts)).slice(0, 60).map((z, i) => {
@@ -154,13 +155,13 @@ const REQ = C.REQ, miss = C.gap;
 const LB = { 'z.use': 'ใช้พื้นที่เป็น', 'z.crop': 'พืช', 'z.rs': 'ระยะแถว (ม.)', 'z.ps': 'ระยะต้น (ม.)', 'z.m0': 'เริ่มปลูก', 'z.len': 'จำนวนเดือน', 'z.d': 'ลึก (ม.)', 'z.slope': 'ลาดข้าง 1 : ?', 'z.sys': 'วิธีให้น้ำ', 'z.hrs': 'ชั่วโมงสูบต่อรอบ', 'z.int': 'ให้น้ำทุกกี่วัน', 'z.q': 'อัตราจ่ายต่อหัว (ลิตร/ชม.)', 'z.h': 'แรงดันใช้งาน (ม.น้ำ)', 'z.se': 'ระยะหัวจ่าย (ม.)', 'z.sl': 'ระยะท่อย่อย (ม.)', 'z.sets': 'แบ่งชุดวาล์ว', 'z.ang': 'แนวท่อย่อย (องศา)', 'z.feed': 'จ่ายเข้าท่อย่อยที่', 'z.kc': 'Kc ช่วงสูงสุด', 'z.cov': 'ร่มเงาทรงพุ่ม (%)', 'z.root': 'ความลึกราก (ม.)', 'z.p': 'สัดส่วนน้ำที่ยอมให้ลด (0.1–0.9)', 'z.ea': 'ประสิทธิภาพให้น้ำ (%)', 'z.dz': 'แปลงสูงกว่าจุดสูบ (ม.)', 'z.fn': 'N (กก./ไร่)', 'z.fp': 'P₂O₅ (กก./ไร่)', 'z.fk': 'K₂O (กก./ไร่)', 'z.so': 'อินทรียวัตถุในดิน', 'z.sp': 'ฟอสฟอรัสในดิน', 'z.sk': 'โพแทสเซียมในดิน', 'z.fc': 'ใช้ปุ๋ยสูตรผสมก่อน', 'z.fs': 'แบ่งใส่กี่ครั้ง',
   soil: 'เนื้อดิน', qsrc: 'แหล่งน้ำจ่ายได้ (ลบ.ม./ชม.)', hours: 'สูบได้ (ชม./วัน)', suction: 'ระยะดูด (ม.)', eff: 'ประสิทธิภาพปั๊มรวม (%)', tariff: 'ค่าไฟ (บาท/หน่วย)', catch: 'พื้นที่รับน้ำเข้าบ่อ (ไร่)', runoff: 'สัมประสิทธิ์น้ำท่า (%)', inflow: 'น้ำจากคลอง/บาดาล (ลบ.ม./เดือน)', seep: 'รั่วซึมบ่อ (มม./วัน)', tank: 'ถังผสมปุ๋ย (ลิตร)', farm: 'วาดขอบเขตฟาร์ม', src: 'วางจุดสูบน้ำบนผัง', nocrop: 'วาดแปลงแล้วเลือก "ปลูกพืช"', ops: 'เพิ่มงานเครื่องจักร', eto: 'ETo', rain: 'ฝน', psh: 'ชั่วโมงแดด PSH',
   'mach.hp': 'กำลังรถ (แรงม้า)', 'mach.price': 'ราคารถและอุปกรณ์ (บาท)', 'mach.life': 'อายุใช้งาน (ปี)', 'mach.int': 'ดอกเบี้ย (%/ปี)', 'mach.fuel': 'ดีเซล (บาท/ลิตร)', 'mach.wage': 'ค่าคนขับ (บาท/ชม.)', 'mach.hd': 'ทำงาน (ชม./วัน)',
-  'sol.wp': 'กำลังแผง (Wp)', 'sol.cost': 'ค่าติดตั้ง (บาท/kWp)', 'sol.vmp': 'Vmp แผง (V)', 'sol.voc': 'Voc แผง (V)', 'sol.vmin': 'แรงดัน DC ต่ำสุด (V)', 'sol.vmax': 'แรงดัน DC สูงสุด (V)', 'sol.pr': 'ประสิทธิภาพระบบ PR (%)', 'sol.vs': 'เทียบกับ' };
+  'sol.wp': 'กำลังแผง (Wp)', 'sol.cost': 'ค่าติดตั้ง (บาท/kWp)', 'sol.vmp': 'Vmp แผง (V)', 'sol.voc': 'Voc แผง (V)', 'sol.vmin': 'แรงดัน DC ต่ำสุด (V)', 'sol.vmax': 'แรงดัน DC สูงสุด (V)', 'sol.pr': 'ประสิทธิภาพระบบ PR (%)', 'sol.vs': 'เทียบกับ', ...Tools.labels };
 const N = (k, l, st = 'any', lo, hi) => { const v = get(k), r = ref(k); return `<label for="i-${k}">${l}<input type="number" id="i-${k}" data-k="${k}" value="${v ?? ''}" step="${st}"${r != null ? ` placeholder="อ้างอิง ${r}"` : ''}${lo != null ? ` min="${lo}"` : ''}${hi != null ? ` max="${hi}"` : ''}></label>` };
 const ZN = k => N('z.' + k, LB['z.' + k], INT.includes(k) ? 1 : 'any', ...LIM[k]), FN = (k, lo, hi) => N(k, LB[k], 'any', lo, hi);
 const Q = (k, l, v, opts, cls = '', blank = 1) => `<label for="i-${k}" class="${cls}">${l}<select id="i-${k}" data-k="${k}">${blank ? '<option value="">– เลือก –</option>' : ''}${opts.map(([a, b]) => `<option value="${a}"${v != null && v !== '' && a == v ? ' selected' : ''}>${b}</option>`).join('')}</select></label>`, ZQ = (k, opts, cls) => Q('z.' + k, LB['z.' + k], zone()[k], opts, cls);
 const ent = o => Object.entries(o).map(([k, v]) => [k, v.n ?? v]);
 /* ---------- ช่องที่ยังขาด ---------- */
-const HOME = [[/^z\.(use|crop|rs|ps|m0|len|d|slope)$|^(farm|src|nocrop)$/, 'plan'], [/^(eto|rain|catch|runoff|inflow|seep)/, 'balance'], [/^z\.(f.|s[opk])$|^tank$|^price\.f(\d|0)/, 'fert'], [/^(mach|ops)/, 'mach'], [/^(sol|psh)/, 'solar'], [/^price\./, 'boq']];
+const HOME = [[/^z\.(use|crop|rs|ps|m0|len|d|slope)$|^(farm|src|nocrop)$/, 'plan'], [/^(eto|rain|catch|runoff|inflow|seep)/, 'balance'], [/^z\.(f.|s[opk])$|^tank$|^price\.f(\d|0)/, 'fert'], [/^(mach|ops)/, 'mach'], [/^(sol|psh)/, 'solar'], [/^price\./, 'boq'], [/^tools\./, 'tools']];
 const home = k => k === 'z.feed' ? 'water' : (HOME.find(h => h[0].test(k)) || [0, 'water'])[1];
 const lab = k => { const [a, b, c] = k.split('.'); return LB[k] || (a === 'ops' ? { op: 'ชนิดงาน', on: 'ทำที่', n: 'จำนวนรอบ', w: 'หน้ากว้าง', s: 'ความเร็ว', e: 'ประสิทธิภาพ', d: 'แรงฉุด / กำลัง', hire: 'ค่าจ้าง' }[c] : MON[b] ? `${LB[a]} ${MON[b]}` : k) };
 const START = ['farm', 'nocrop'], left = m => START.includes(m[0].k) ? 'เริ่มจากวาดแปลง' : `เหลือ ${m.length} ช่อง`; let goes = [];
@@ -178,9 +179,9 @@ function go(o) {
   const e = find(); if (!e) return; const d = e.closest('details'); if (d) d.open = true; e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'center' });
 }
 // ส่วนที่เริ่มกรอกแล้วแต่ยังไม่ครบ ให้ขึ้นกรอบเตือนที่ช่องว่าง
-const grp = o => { const [a, b] = o.k.split('.'); return a === 'ops' ? 'ops' + b : ['z', 'eto', 'rain', 'psh', 'sol', 'mach'].includes(a) ? a : ['catch', 'runoff', 'inflow', 'seep'].includes(a) ? 'bal' : a === 'price' ? 'price' : 'farm' };
+const grp = o => { const [a, b] = o.k.split('.'); return a === 'ops' ? 'ops' + b : ['z', 'eto', 'rain', 'psh', 'sol', 'mach'].includes(a) ? a : ['catch', 'runoff', 'inflow', 'seep'].includes(a) ? 'bal' : a === 'price' ? 'price' : a === 'tools' ? 'tools' : 'farm' };
 function mark() {
-  const z = zone(), L = tab === 'plan' ? REQ.plan(S).filter(o => o.z === sel) : tab === 'water' ? (z?.use === 'crop' ? REQ.design(z, S) : []) : tab === 'balance' ? REQ.balance(S).filter(o => !o.z) : tab === 'fert' ? (z?.use === 'crop' ? REQ.fert(z) : []) : tab === 'mach' ? REQ.mach(S) : tab === 'solar' ? REQ.solar(S).filter(o => !o.z) : tab === 'boq' ? items().map(o => ({ k: 'price.' + o.k, v: o.p })) : [];
+  const z = zone(), L = tab === 'plan' ? REQ.plan(S).filter(o => o.z === sel) : tab === 'water' ? (z?.use === 'crop' ? REQ.design(z, S) : []) : tab === 'balance' ? REQ.balance(S).filter(o => !o.z) : tab === 'fert' ? (z?.use === 'crop' ? REQ.fert(z) : []) : tab === 'mach' ? REQ.mach(S) : tab === 'solar' ? REQ.solar(S).filter(o => !o.z) : tab === 'tools' ? Tools.req(Tools.sub, S) : tab === 'boq' ? items().map(o => ({ k: 'price.' + o.k, v: o.p })) : [];
   const on = new Set(L.filter(o => o.v != null && o.v !== '').map(grp)), bad = new Set(miss(L).filter(o => on.has(grp(o))).map(o => o.k));
   document.querySelectorAll('[data-k],[data-p]').forEach(e => { const b = bad.has(e.dataset.p ? 'price.' + e.dataset.p : e.dataset.k); e.classList.toggle('need', b); b ? e.setAttribute('aria-invalid', 'true') : e.removeAttribute('aria-invalid') });
 }
@@ -280,7 +281,7 @@ function pick(i) {
 }
 for (const e of ['pointerover', 'focusin']) document.addEventListener(e, x => { const b = x.target.closest?.('[data-mo]'); if (b && +b.dataset.mo !== mSel) pick(+b.dataset.mo) });
 const none = t => { if (crops().length) return false; $('page').innerHTML = `<h2>ยังไม่มีแปลงปลูกพืช</h2><p class="note">วาดแปลงในหน้าผังแปลงก่อน แล้วกลับมา${t}</p><div class="row" style="margin-top:12px"><button class="pri" data-t="plan">ไปหน้าผังแปลง</button></div>`; return true };
-const TT = { dash: 'ภาพรวมฟาร์ม', plan: 'ผังแปลง', water: 'ออกแบบระบบน้ำ', balance: 'สมดุลน้ำรายเดือน', fert: 'แผนปุ๋ย', mach: 'เครื่องจักรกล', solar: 'โซลาร์ปั๊ม', boq: 'วัสดุและงบ' };
+const TT = { dash: 'ภาพรวมฟาร์ม', plan: 'ผังแปลง', water: 'ออกแบบระบบน้ำ', balance: 'สมดุลน้ำรายเดือน', fert: 'แผนปุ๋ย', mach: 'เครื่องจักรกล', solar: 'โซลาร์ปั๊ม', boq: 'วัสดุและงบ', tools: 'เครื่องคิดงาน' };
 const SECT = () => [['ผังแปลง', 'plan', REQ.plan(S)], ['ระบบน้ำ', 'water', REQ.designs(S)], ['สมดุลน้ำ', 'balance', REQ.balance(S)], ['ปุ๋ย', 'fert', REQ.ferts(S)], ['เครื่องจักร', 'mach', REQ.mach(S)], ['โซลาร์ปั๊ม', 'solar', REQ.solar(S)], ['ราคาวัสดุ', 'boq', [...REQ.designs(S), ...items().map(o => ({ k: 'price.' + o.k, v: o.p }))]]];
 let mSel = null, mode = 'dem';
 const X = {
@@ -331,7 +332,23 @@ const X = {
     if (r.ns && r.N > r.n * 1.4) w.push(`ปั๊มต้องการแค่ ${r.n} แผง แต่แรงดันขั้นต่ำของอินเวอร์เตอร์บังคับให้ใช้ ${r.N} แผง ลองเลือกอินเวอร์เตอร์แรงดันต่ำกว่า`);
     if (r.hrs > 6) w.push(`เฉลี่ยต้องสูบ ${f(r.hrs, 1)} ชม./วัน แต่แดดแรงพอเดินปั๊มเต็มกำลังราว 6 ชม. ควรเพิ่มอัตราไหล หรือสูบขึ้นถังสูงตอนกลางวันแล้วค่อยจ่าย`);
     $('res').innerHTML = `<h2>ใช้แผง ${f(r.N)} แผง รวม ${f(r.kwp, 1)} kWp</h2>${big([[r.ns ? `${r.ns} × ${r.np}` : '–', 'แผงต่ออนุกรม × จำนวนสตริง'], [f(r.area) + ' ตร.ม.', 'พื้นที่ติดตั้งโดยประมาณ'], [f(r.cost), 'บาท ค่าติดตั้ง'], [r.save > 0 ? f(r.pay, 1) + ' ปี' : '–', 'คืนทุน']])}${warn(w)}${dl([['ปั๊มกินไฟสูงสุด', f(r.kw, 2) + ' kW'], ['ต้องการตามกำลังปั๊ม / ตามพลังงานต่อวัน', `${f(r.kP, 1)} / ${f(r.kE, 1)} kWp`], ...(r.ns ? [['แรงดันสตริงตอนแผงร้อน / Voc อากาศเย็น', `${f(r.vmp)} / ${f(r.voc)} V`]] : []), ['พลังงานสูบน้ำต่อปี (หักฝนแล้ว)', f(r.year) + ' kWh'], [P.vs === 'diesel' ? 'ประหยัดค่าน้ำมันต่อปี' : 'ประหยัดค่าไฟต่อปี', f(r.save) + ' บาท']])}<h3>ใช้ไฟจากแผงกี่เปอร์เซ็นต์ในแต่ละเดือน (กรณีไม่มีฝน)</h3>${MON.map((m, i) => { const p = r.day[i] / r.sup[i] * 100; return `<div class="hb"><span>${m} ${f(r.day[i], 1)} kWh/วัน</span><i style="width:${Math.min(100, p)}%"></i><span>${f(p)}%</span></div>` }).join('')}`;
+  },
+  // คำนวณเร็ว ไม่ต้องวาดผัง แต่ดึงค่าจากฟาร์มหรือส่งผลกลับได้
+  tools(u) {
+    const k = Tools.sub, D = Tools.T[k], key = i => `tools.${k}.${i}`, vis = Tools.shown(k, S), cr = k === 'dryer' ? [] : crops(), fuel = Agri.FUELS[S.tools.dryer.fuel]; if (cr.length && zone()?.use !== 'crop') sel = cr[0].id;
+    const fld = q => Tools.sel(q) ? Q(key(q[0]), q[1], S.tools[k][q[0]], q[2], q[2].some(x => x[1].length > 16) ? 'w' : '') : N(key(q[0]), q[0] === 'fprice' && fuel ? `ราคา${fuel.n} (บาท/${fuel.u})` : q[1], 'any', q[2], q[3]);
+    if (!u) $('page').innerHTML = `<div class="top"><h2>${D.name}</h2><div class="seg" role="group" aria-label="หมวดคำนวณ">${Tools.KS.map(t => `<button data-sub="${t}" aria-pressed="${t === k}">${Tools.T[t].tab}</button>`).join('')}</div></div><div class="two" style="margin-top:20px"><div>${cr.length ? `<div class="g">${Q('sel', 'แปลง', sel, cr.map(z => [z.id, esc(z.name)]), 'w', 0)}</div>` : ''}<div class="row" style="margin-top:12px"><button data-a="tpull">ดึงค่าจากฟาร์ม</button>${vis.some(q => ref(key(q[0])) != null) ? refBtn(vis.map(q => key(q[0])), 'เติมช่องว่างด้วยค่าอ้างอิง') : ''}<button data-a="tclear">ล้างช่อง</button></div>${D.g.map(([h, fs]) => `<h3>${h}</h3><div class="g">${fs.filter(q => vis.includes(q)).map(fld).join('')}</div>`).join('')}</div><div id="res"></div></div>`;
+    const m = miss(Tools.req(k, S)); goes = []; if (m.length) { $('res').innerHTML = needs(m, D.name); return }
+    const c = Tools.run(k, S); if (c.e) { $('res').innerHTML = warn([c.e]); return } const mP = miss(Tools.req(k, S, 1));
+    $('res').innerHTML = `<h2>${c.h}</h2>${big(c.k.slice(1).map(x => [x[1] + (x[1] === '–' ? '' : ' ' + x[2]), x[0]]))}${c.w.filter(Boolean).map(x => x[0] === '+' ? `<p class="ok">${x.slice(1)}</p>` : `<p class="warn">${x}</p>`).join('')}${mP.length ? needs(mP, 'ผลที่เป็นบาท') : ''}<div class="row" style="margin-top:12px">${k === 'water' && c.R.net > 0 ? '<button class="pri" data-a="tpump">ส่งอัตราการไหลไปหน้าปั๊ม</button>' : ''}${k === 'water' ? `<button data-a="teto">ใส่ ETo ${MON[+S.tools.water.month]} ลงหน้าสมดุลน้ำ</button>` : ''}<button data-a="tcopy">คัดลอกผล</button></div>${c.x}<details><summary>ที่มาของตัวเลข</summary>${dl(c.s.map(x => [`${x[0]}<br>${x[1]}`, x[2]]))}</details><p class="note">ใช้ประเมินขั้นต้น ${{ water: 'ETo คิดจากอุณหภูมิ (Hargreaves) และ Kc ตามช่วงโต ผลจึงต่างจากหน้าระบบน้ำที่ใช้ ETo และ Kc ที่คุณกรอก', pump: 'หน้านี้คิดทีละท่อเดียวและเผื่อมอเตอร์ 15% ส่วนหน้าระบบน้ำคิดทั้งแปลงและเผื่อ 20%', tractor: 'แรงฉุดจริงต่างจากสูตรได้ราว 25–50% ควรทดสอบหน้างานก่อนซื้อ', dryer: 'คิดจากสมดุลความร้อนของลม ควรวัดความชื้นเมล็ดระหว่างอบ' }[k]}</p>`;
   }
+};
+const toolAct = {
+  tpull() { const k = Tools.sub, z = k !== 'dryer' && zone()?.use === 'crop' ? zone() : null, { v, note } = Tools.pull(k, S, z), n = Object.keys(v).length; Object.assign(S.tools[k], v); commit(); all(); say([n ? `ดึงค่าจากฟาร์ม ${n} ช่อง กด "เลิกทำ" เพื่อเอากลับ` : 'ฟาร์มนี้ยังไม่มีค่าที่หมวดนี้ใช้ได้', note].filter(Boolean).join(' · ')) },
+  tclear() { S.tools[Tools.sub] = Tools.base()[Tools.sub]; commit(); all(); say('ล้างแล้ว กด "เลิกทำ" เพื่อเอากลับ') },
+  tpump() { const r = Tools.run('water', S).R; S.tools.pump.q = Math.max(.1, Math.round(r.Q * 10) / 10); S.tools.pump.hours = S.tools.water.hours; commit(); Tools.sub = 'pump'; all(); scrollTo(0, 0); say('ส่งอัตราการไหลและเวลาสูบแล้ว') },
+  teto() { const m = +S.tools.water.month, old = S.eto[m], v = Math.round(Tools.run('water', S).R.eto * 100) / 100; S.eto[m] = v; commit(); say(`ETo ${MON[m]} เป็น ${v} มม./วัน${old != null && old !== v ? ` (เดิม ${old})` : ''}`) },
+  tcopy() { navigator.clipboard.writeText(Tools.text(S, Tools.run(Tools.sub, S))).then(() => say('คัดลอกแล้ว'), () => say('คัดลอกไม่สำเร็จ')) }
 };
 /* ---------- วัสดุ ---------- */
 function items() {
@@ -369,8 +386,9 @@ document.addEventListener('change', e => {
     if (s[1] === 'crop') { const nm = Object.values(CROPS).some(c => z.name === c.n); for (const q of [...CK, ...NK]) if (z[q] != null && z[q] === ref('z.' + q, z)) z[q] = null; z.crop = v; if (v && v !== 'other' && (nm || /^แปลงที่ /.test(z.name))) z.name = CROPS[v].n } else if (s[1] === 'sys') { z.sys = v; for (const q of WK) z[q] = null } else z[s[1]] = s[1] === 'm0' ? (v === '' ? null : +v) : v;
     if (s[1] === 'use' && USES[v] && /^แปลงที่ /.test(z.name)) z.name = USES[v].n;
   } else if (k === 'clim') { for (const q of [...M12('eto'), ...M12('rain'), ...M12('psh')]) if (get(q) != null && get(q) === ref(q)) put(q, null); S.clim = v }
+  else if (s[0] === 'tools') { const same = Tools.fields(s[1]).map(q => `tools.${s[1]}.${q[0]}`).filter(q => q !== k && get(q) != null && get(q) === ref(q)), was = same.map(q => ref(q)); put(k, v); same.forEach((q, i) => { if (ref(q) !== was[i]) put(q, null) }) }
   else { if (s[0] === 'ops' && s[2] === 'op') for (const q of 'wsed') { const p = `ops.${s[1]}.${q}`; if (get(p) != null && get(p) === ref(p)) put(p, null) } put(k, v) }
-  commit(); if (k === 'clim' || k === 'sol.vs' || (s[0] === 'ops' && s[2] === 'op')) { page(); mark(); $('i-' + k)?.focus() } else { if (['z.crop', 'z.sys', 'z.use'].includes(k)) { form(); $('i-' + k)?.focus() } soft() }
+  commit(); if ((s[0] === 'tools' && t.tagName === 'SELECT') || k === 'clim' || k === 'sol.vs' || (s[0] === 'ops' && s[2] === 'op')) { page(); mark(); $('i-' + k)?.focus() } else { if (['z.crop', 'z.sys', 'z.use'].includes(k)) { form(); $('i-' + k)?.focus() } soft() }
 });
 $('pname').addEventListener('change', e => { S.name = e.target.value.trim() || 'ไม่มีชื่อ'; e.target.value = S.name; commit() });
 const saveFile = async (filename, data) => { try { await canSave.save({ filename, data }) } catch { say('ยังไม่ได้บันทึกไฟล์') } };
@@ -378,6 +396,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, z = zone();
   if (d.mo) return pick(+d.mo); if (d.w) { mode = d.w; return bars() }
   if (d.go) return go(goes[+d.go]);
+  if (d.sub) { Tools.sub = d.sub; return all() } if (d.dia) { S.tools.pump.dia = +d.dia; commit(); all(); return document.querySelector(`[data-dia="${d.dia}"]`)?.focus() } if (toolAct[d.a]) return toolAct[d.a]();
   if (d.a === 'real') return $('fresh').click();
   if (d.a === 'farmnew') { S.farm = []; sel = 'farm'; commit(); all(); setTool('poly'); return say('วาดขอบเขตใหม่ หรือกด "เลิกทำ" เพื่อเอาของเดิมกลับ') }
   if (d.a === 'ref') { let n = 0; for (const k of d.keys.split(',')) { const v = ref(k); if (get(k) == null && v != null) { put(k, v); n++ } } commit(); all(); return say(n ? `เติมค่าอ้างอิง ${n} ช่อง ตรวจและแก้เป็นค่าจริงได้` : S.clim || !/eto|psh/.test(d.keys) ? 'ไม่มีช่องว่างที่มีค่าอ้างอิง' : 'เลือกภาคก่อน') }

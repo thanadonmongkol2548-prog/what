@@ -1,0 +1,21 @@
+require('./calc.js'); const A = require('./agri.js'), assert = require('assert');
+const near = (a, b, tol, m) => { assert(Math.abs(a - b) <= tol, `${m}: ได้ ${a} ควรเป็น ${b}`); console.log('ผ่าน', m, a.toFixed(3)); };
+near(A.ra(-20, 246), 32.2, 0.15, 'Ra ตัวอย่าง 8 ใน FAO-56');
+near(A.psat(25), 3.168, 0.005, 'ความดันไออิ่มตัว 25°C');
+near(A.hum(25, 0.5), 0.0099, 0.0001, 'อัตราส่วนความชื้น 25°C 50%');
+near(A.emc(A.GRAINS.rice, 30, 0.75), 13.9, 0.3, 'EMC ข้าวเปลือก');
+const p = { q: 36, len: 100, dia: 100, mat: 'pvc', minor: 0, press: 0, suc: 2, lift: 8, pe: 100, me: 100, hours: 1, kwhPrice: 1, diesel: 1 };
+near(A.pump(p).vel, 1.273, 0.002, 'ความเร็วน้ำ');
+near(A.pump(p).hf, 10.67 * 100 * 0.01 ** 1.852 / (150 ** 1.852 * 0.1 ** 4.8704), 1e-9, 'Hazen-Williams');
+near(A.pump(p).hf, 1.46, 0.03, 'Hazen-Williams เทียบค่าคำนวณมือ');
+const t = A.tractor({ tool: 'mold', tex: 1, speed: 6, width: 1, depth: 20, drive: '4wd', ground: 'f', hp: 50, eff: 80, area: 30, hours: 8, diesel: 32, wage: 500 });
+near(t.draft, 0.7 * (652 + 5.1 * 36) * 20 / 1000, 1e-9, 'แรงฉุดไถหัวหมู');
+near(t.rate, 3, 1e-9, 'ไร่ต่อชั่วโมง');
+const d = A.dryer({ grain: 'rice', use: 'food', fuel: 'husk', wt: 10, mi: 25, mf: 14, ta: 30, rh: 75, td: 43, rhx: 75, air: 260, be: 70, sp: 50, fprice: 1.5, kwhPrice: 4.2, wprice: 7500 });
+near(d.rem, 1279.07, 0.01, 'น้ำที่ต้องระเหย');
+near(1.006 * d.tx + d.w2 * (2501 + 1.86 * d.tx), 1.006 * 43 + d.w1 * (2501 + 1.86 * 43), 0.01, 'เอนทัลปีลมเข้า = ลมออก');
+// ปั๊มที่ดึงค่าจากแบบระบบน้ำต้องได้แรงดันรวมเท่ากับหน้าออกแบบ
+const C = globalThis.Calc, S = { soil: 'loam', src: [0, 0], qsrc: 50, hours: 10, suction: 3, eff: 55, eto: Array(12).fill(5), rain: Array(12).fill(0) };
+const z = { id: 'z1', use: 'crop', pts: [[20, 0], [120, 0], [120, 80], [20, 80]], sys: 'mini', q: 90, h: 15, ea: 85, se: 6, sl: 6, rs: 6, ps: 6, kc: .85, cov: 65, root: 1, p: .5, m0: 0, len: 12, sets: 4, int: 2, ang: 0, feed: 'mid', dz: 2 };
+const g = C.design(z, S), fp = A.fromDesign(g, z, S);
+near(A.pump({ ...p, ...fp }).H, g.H, 0.02, 'แรงดันรวมตรงกับหน้าออกแบบ');
