@@ -19,3 +19,18 @@ const C = globalThis.Calc, S = { soil: 'loam', src: [0, 0], qsrc: 50, hours: 10,
 const z = { id: 'z1', use: 'crop', pts: [[20, 0], [120, 0], [120, 80], [20, 80]], sys: 'mini', q: 90, h: 15, ea: 85, se: 6, sl: 6, rs: 6, ps: 6, kc: .85, cov: 65, root: 1, p: .5, m0: 0, len: 12, sets: 4, int: 2, ang: 0, feed: 'mid', dz: 2 };
 const g = C.design(z, S), fp = A.fromDesign(g, z, S);
 near(A.pump({ ...p, ...fp }).H, g.H, 0.02, 'แรงดันรวมตรงกับหน้าออกแบบ');
+// ตัวอย่างในหนังสือและเอกสารอ้างอิง ชุดเดียวกับหน้า "สูตรและเอกสารอ้างอิง"
+const R = require('./refs.js'), B = globalThis.Books;
+for (const [k, n, src, want, f, , , tol] of R.EX) near(f(), want, tol, `${k}: ${n} (${src})`);
+// ฝาย: เทียบสมการหน่วยฟุตของ USBR ที่น้ำสูง 0.5 ฟุต
+const ft = 0.3048, cfs = ft ** 3, wq = (type, w) => B.weir({ type, h: 50 * ft, w: w * ft, hours: 1 }).q;
+near(wq('v90', 1), 2.49 * 0.5 ** 2.48 * cfs, 2e-5, 'ฝายสามเหลี่ยม Cone');
+near(wq('rect', 3), 3.33 * 0.5 ** 1.5 * (3 - 0.1) * cfs, 2e-4, 'ฝาย Francis บีบข้าง');
+near(wq('full', 4), 3.33 * 4 * 0.5 ** 1.5 * cfs, 2e-4, 'ฝาย Francis เต็มราง');
+near(wq('cip', 3), 3.367 * 3 * 0.5 ** 1.5 * cfs, 2e-4, 'ฝาย Cipolletti');
+const ch = B.channel({ lin: 'conc', b: 1, z: 1.5, slope: 0.5, q: 0.8 }); near(ch.at(ch.y).q, 0.8, 1e-6, 'คลอง: ความลึกที่หาได้ให้อัตราไหลที่ตั้งไว้');
+// เครื่องคิดทุกตัวต้องมีที่มา และแหล่งอ้างอิงต้องชี้ไปที่เครื่องคิดที่มีจริง
+const all = ['water', 'eto', 'yieldw', 'salt', 'pump', 'npsh', 'channel', 'weir', 'runoff', 'usle', 'soilk', 'drain', 'tractor', 'seed', 'spray', 'dryer', 'airflow', 'store', 'air', 'cool', 'thi', 'green', 'biogas', 'econ'];
+for (const k of all) assert(R.SELF[k] || R.SRC.some(s => s[2].includes(k)), 'ไม่มีที่มา ' + k);
+for (const s of R.SRC) { assert(R.CHK[s[3]], s[0]); for (const k of s[2]) assert(all.includes(k), k) }
+console.log('ผ่าน ที่มาครบ', all.length, 'เครื่องคิด');

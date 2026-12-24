@@ -1,27 +1,31 @@
-// หน้า "เครื่องคิดงาน": คำนวณเร็ว 4 หมวดโดยไม่ต้องวาดผัง สูตรอยู่ใน agri.js  T = ช่องกรอก, O = ผล
+// หน้า "เครื่องคิดงาน": คำนวณเร็วโดยไม่ต้องวาดผัง 4 หมวดแรกอยู่ที่นี่ (สูตรใน agri.js) ที่เหลืออยู่ใน booksui.js  T = ช่องกรอก, O = ผล
 const Tools = (() => {
 const A = Agri, C = Calc, fm = (x, d = 1) => Number.isFinite(x) ? x.toLocaleString('th-TH-u-nu-latn', { maximumFractionDigits: d }) : '–';
 const o = t => Object.entries(t).map(([k, x]) => [k, x.n]);
 const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'].map((n, i) => ['' + i, n]);
+// ใช้ส่วนประกอบเดียวกับหน้าอื่น: .hb แถบเทียบ, .zl รายการเลือก, dl ตารางค่า
+const bars = (h, a, u, d = 0) => { a = a.filter(x => Number.isFinite(x[1])); const m = Math.max(...a.map(x => x[1]), 1e-9); return a.length ? `<h3>${h} (${u})</h3>` + a.map(x => `<div class="hb"><span>${x[0]}</span><i style="width:${Math.max(0, x[1]) / m * 100}%"></i><span>${fm(x[1], d)}</span></div>`).join('') : '' };
+const dl = a => `<dl>${a.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>`;
 // ช่องตัวเลข: [id, ชื่อ, ต่ำสุด, สูงสุด]   ช่องเลือก: [id, ชื่อ, รายการ]   opt = ราคา เว้นว่างได้ ผลที่ใช้ราคานั้นจะไม่แสดง
 const T = {
-  water: { tab: 'น้ำพืช', name: 'ความต้องการน้ำของพืช', opt: [], g: [
+  water: { tab: 'น้ำที่พืชต้องการ', name: 'ความต้องการน้ำของพืช', d: 'สูบวันละเท่าไร ให้ทุกกี่วัน', opt: [], g: [
     ['แปลงและพืช', [['crop', 'พืช', o(A.CROPS)], ['stage', 'ช่วงโต', [['0', 'ต้นฤดู'], ['1', 'กลางฤดู'], ['2', 'ปลายฤดู']]], ['soil', 'เนื้อดิน', o(A.SOILS)], ['area', 'พื้นที่ (ไร่)', .1, 10000], ['perc', 'น้ำซึมลึกในนา (มม./วัน)', 0, 30]]],
     ['อากาศ', [['month', 'เดือน', months], ['lat', 'ละติจูด (°เหนือ)', 0, 60], ['tmax', 'อุณหภูมิสูงสุดเฉลี่ย (°C)', 5, 50], ['tmin', 'อุณหภูมิต่ำสุดเฉลี่ย (°C)', -5, 40], ['rain', 'ฝนทั้งเดือน (มม.)', 0, 1500]]],
     ['การให้น้ำ', [['method', 'วิธีให้น้ำ', o(A.METHODS)], ['eff', 'ประสิทธิภาพ (%)', 20, 100], ['hours', 'เวลาสูบต่อวัน (ชม.)', .1, 24]]]] },
-  pump: { tab: 'ปั๊มและท่อ', name: 'ปั๊มและท่อส่งน้ำ', opt: ['kwhPrice', 'diesel'], g: [
+  pump: { tab: 'ปั๊มและท่อ', name: 'ปั๊มและท่อส่งน้ำ', d: 'มอเตอร์กี่แรงม้า ท่อขนาดไหน', opt: ['kwhPrice', 'diesel'], g: [
     ['น้ำและระดับ', [['q', 'อัตราการไหล (ลบ.ม./ชม.)', .1, 2000], ['press', 'แรงดันปลายท่อ (บาร์)', 0, 15], ['suc', 'ระดับดูด (ม.)', 0, 100], ['lift', 'ระดับส่ง (ม.)', -50, 300]]],
     ['ท่อ', [['mat', 'วัสดุท่อ', o(A.PIPEMAT)], ['dia', 'เส้นผ่านศูนย์กลางใน (มม.)', 10, 1000], ['len', 'ความยาวรวม (ม.)', 1, 20000], ['minor', 'เผื่อข้อต่อวาล์ว (% ของท่อ)', 0, 100]]],
     ['เครื่องและพลังงาน', [['pe', 'ประสิทธิภาพปั๊ม (%)', 10, 90], ['me', 'ประสิทธิภาพมอเตอร์ (%)', 30, 98], ['hours', 'เวลาสูบต่อวัน (ชม.)', .1, 24], ['kwhPrice', 'ค่าไฟ (บาท/หน่วย)', 0, 50], ['diesel', 'ดีเซล (บาท/ลิตร)', 0, 200]]]] },
-  tractor: { tab: 'รถไถ', name: 'รถไถและเครื่องมือเตรียมดิน', opt: ['diesel', 'wage'], g: [
+  tractor: { tab: 'รถไถ', name: 'รถไถและเครื่องมือเตรียมดิน', d: 'แรงม้า เวลา และน้ำมัน', opt: ['diesel', 'wage'], g: [
     ['เครื่องมือ', [['tool', 'ชนิด', o(A.TOOLS)], ['tex', 'เนื้อดิน', o(A.TEX)], ['width', 'หน้ากว้างทำงาน (ม.)', .2, 15], ['depth', 'ความลึก (ซม.)', 2, 80], ['speed', 'ความเร็ว (กม./ชม.)', 1, 15], ['eff', 'ประสิทธิภาพในแปลง (%)', 30, 100]]],
     ['รถไถ', [['hp', 'กำลังเครื่องยนต์ (แรงม้า)', 5, 600], ['drive', 'ระบบขับ', o(A.DRIVE)], ['ground', 'สภาพพื้น', o(A.GROUND)]]],
     ['งานและต้นทุน', [['area', 'พื้นที่ (ไร่)', .1, 20000], ['hours', 'ทำงานต่อวัน (ชม.)', 1, 24], ['diesel', 'ดีเซล (บาท/ลิตร)', 0, 200], ['wage', 'ค่าคนขับ (บาท/วัน)', 0, 10000]]]] },
-  dryer: { tab: 'อบเมล็ด', name: 'การอบแห้งเมล็ดพืช', opt: ['wprice', 'fprice', 'kwhPrice'], g: [
+  dryer: { tab: 'อบเมล็ด', name: 'การอบแห้งเมล็ดพืช', d: 'เวลาอบและค่าพลังงาน', opt: ['wprice', 'fprice', 'kwhPrice'], g: [
     ['เมล็ด', [['grain', 'ชนิด', o(A.GRAINS)], ['use', 'ใช้ทำอะไร', o(A.USES)], ['wt', 'น้ำหนักสด (ตัน)', .01, 2000], ['wprice', 'ราคาสด (บาท/ตัน)', 0, 100000], ['mi', 'ความชื้นเริ่ม (% ฐานเปียก)', 8, 45], ['mf', 'ความชื้นเป้าหมาย (%)', 5, 30]]],
     ['ลมอบ', [['ta', 'อุณหภูมิอากาศ (°C)', 0, 45], ['rh', 'ความชื้นสัมพัทธ์ (%)', 10, 98], ['td', 'อุณหภูมิลมร้อน (°C)', 20, 120], ['rhx', 'ความชื้นลมออกเฉลี่ย (%)', 30, 95], ['air', 'ปริมาณลม (ลบ.ม./นาที)', 1, 20000], ['sp', 'ความดันลม (มม.น้ำ)', 1, 500]]],
     ['พลังงาน', [['fuel', 'เชื้อเพลิง', o(A.FUELS)], ['fprice', 'ราคาเชื้อเพลิง (บาท/หน่วย)', 0, 200], ['be', 'ประสิทธิภาพเตา (%)', 10, 100], ['kwhPrice', 'ค่าไฟ (บาท/หน่วย)', 0, 50]]]] }
 };
+const M = More({ fm, o, months, bars, dl }); Object.assign(T, M.T);
 const fields = k => T[k].g.flatMap(g => g[1]), sel = f => Array.isArray(f[2]), KS = Object.keys(T);
 const base = () => Object.fromEntries(KS.map(k => [k, Object.fromEntries(fields(k).map(f => [f[0], sel(f) ? '' : null]))]));
 const norm = (d, num) => { const r = base(); for (const k of KS) for (const f of fields(k)) { const v = d?.[k]?.[f[0]]; r[k][f[0]] = sel(f) ? (f[2].some(x => x[0] === v) ? v : '') : num(v, f[2], f[3]) } return r };
@@ -30,25 +34,23 @@ const labels = Object.fromEntries(KS.flatMap(k => fields(k).map(f => [`tools.${k
 const TYP = { pump: { minor: 10, pe: 60, me: 85 }, dryer: { rhx: 75, be: 60 } };
 function ref(k, i, S) {
   const v = S.tools[k]; if (k === 'water') return i === 'eff' ? A.METHODS[v.method]?.eff : i === 'perc' && v.crop === 'rice' ? A.SOILS[v.soil]?.perc : undefined;
-  if (k === 'tractor') { const t = A.TOOLS[v.tool]; return t && { width: t.w, depth: t.d, speed: t.s, eff: t.e }[i] } return TYP[k]?.[i];
+  if (k === 'tractor') { const t = A.TOOLS[v.tool]; return t && { width: t.w, depth: t.d, speed: t.s, eff: t.e }[i] } return TYP[k] ? TYP[k][i] : M.ref(k, i, v);
 }
-const shown = (k, S) => fields(k).filter(f => f[0] !== 'perc' || S.tools.water.crop === 'rice');
+const shown = (k, S) => fields(k).filter(f => (f[0] !== 'perc' || S.tools.water.crop === 'rice') && !M.hide(k, f[0], S.tools[k]));
 const req = (k, S, opt) => shown(k, S).filter(f => T[k].opt.includes(f[0]) === !!opt).map(f => ({ k: `tools.${k}.${f[0]}`, v: S.tools[k][f[0]] }));
-const bad = { water: v => v.tmin >= v.tmax && 'อุณหภูมิต่ำสุดต้องต่ำกว่าอุณหภูมิสูงสุด', dryer: v => v.mf >= v.mi ? 'ความชื้นเป้าหมายต้องต่ำกว่าความชื้นเริ่ม' : v.td < v.ta && 'อุณหภูมิลมร้อนต้องไม่ต่ำกว่าอุณหภูมิอากาศ' };
+const bad = { ...M.bad, water: v => v.tmin >= v.tmax && 'อุณหภูมิต่ำสุดต้องต่ำกว่าอุณหภูมิสูงสุด', dryer: v => v.mf >= v.mi ? 'ความชื้นเป้าหมายต้องต่ำกว่าความชื้นเริ่ม' : v.td < v.ta && 'อุณหภูมิลมร้อนต้องไม่ต่ำกว่าอุณหภูมิอากาศ' };
 // ค่าจากโครงการฟาร์ม: คืนเฉพาะช่องที่ฟาร์มมีค่าแล้ว และหมายเหตุถ้ามีส่วนที่ดึงไม่ได้
-const CROP = { rice: 'rice', corn: 'maize', cane: 'cane', cassava: 'cassava', tomato: 'tomato', chili: 'pepper', leaf: 'lettuce', palm: 'palm' }, WAY = { drip: 'drip', mini: 'mini', spr: 'sprinkler', flood: 'surface' }, TEXOF = { sand: '2', sl: '2', loam: '1', cl: '0', clay: '0' };
+const CROP = { rice: 'rice', corn: 'maize', cane: 'cane', cassava: 'cassava', tomato: 'tomato', chili: 'pepper', leaf: 'lettuce', palm: 'palm', rubber: 'rubber' }, WAY = { drip: 'drip', mini: 'mini', spr: 'sprinkler', flood: 'surface' }, TEXOF = { sand: '2', sl: '2', loam: '1', cl: '0', clay: '0' };
 function pull(k, S, z) {
-  const rai = z && Math.round(C.area(z.pts) / 16) / 100, M = S.mach; let v = {}, note = '';
+  const rai = z && Math.round(C.area(z.pts) / 16) / 100, Z = S.mach; let v = {}, note = '';
   if (k === 'water' && z) { v = { crop: CROP[z.crop], soil: S.soil, area: rai, method: WAY[z.sys], eff: z.ea, hours: S.hours, rain: S.tools.water.month === '' ? null : S.rain[+S.tools.water.month] }; if (z.crop && !v.crop) note = `ตาราง Kc ของหน้านี้ยังไม่มี${C.CROPS[z.crop].n} เลือกพืชใกล้เคียงเอง` }
-  if (k === 'pump') { if (z) { if (C.gap(C.REQ.design(z, S)).length) note = 'แบบระบบน้ำของแปลงนี้ยังไม่ครบ จึงดึงได้เฉพาะราคา'; else v = A.fromDesign(C.design(z, S), z, S) } v.kwhPrice = S.tariff; v.diesel = M.fuel }
-  if (k === 'tractor') v = { area: rai || null, tex: TEXOF[S.soil], hp: M.hp, hours: M.hd, diesel: M.fuel, wage: M.wage != null && M.hd != null ? M.wage * M.hd : null };
-  if (k === 'dryer') v = { kwhPrice: S.tariff };
+  if (k === 'pump') { if (z) { if (C.gap(C.REQ.design(z, S)).length) note = 'แบบระบบน้ำของแปลงนี้ยังไม่ครบ จึงดึงได้เฉพาะราคา'; else v = A.fromDesign(C.design(z, S), z, S) } v.kwhPrice = S.tariff; v.diesel = Z.fuel }
+  if (k === 'tractor') v = { area: rai || null, tex: TEXOF[S.soil], hp: Z.hp, hours: Z.hd, diesel: Z.fuel, wage: Z.wage != null && Z.hd != null ? Z.wage * Z.hd : null };
+  if (k === 'dryer') v = { kwhPrice: S.tariff }; if (M.PULL[k]) v = M.PULL[k](S, z, rai || null) || {};
   const F = Object.fromEntries(fields(k).map(f => [f[0], f])); return { v: Object.fromEntries(Object.entries(v).filter(([i, x]) => x != null && x !== '').map(([i, x]) => [i, sel(F[i]) ? x : Math.min(F[i][3], Math.max(F[i][2], x))])), note };
 }
-let R, V, sub = 'water';
-// ใช้ส่วนประกอบเดียวกับหน้าอื่น: .hb แถบเทียบ, .zl รายการเลือก, dl ตารางค่า
-const bars = (h, a, u, d = 0) => { a = a.filter(x => Number.isFinite(x[1])); const m = Math.max(...a.map(x => x[1]), 1e-9); return a.length ? `<h3>${h} (${u})</h3>` + a.map(x => `<div class="hb"><span>${x[0]}</span><i style="width:${Math.max(0, x[1]) / m * 100}%"></i><span>${fm(x[1], d)}</span></div>`).join('') : '' };
-const dl = a => `<dl>${a.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>`;
+let R, V, sub = ''; // '' = หน้ารวมเครื่องคิดทั้งหมด
+const FARM = ['water', 'pump', 'tractor', 'dryer', ...Object.keys(M.PULL)], ZONE = ['water', 'pump', 'tractor', 'seed', 'spray', 'runoff', 'usle', 'drain', 'yieldw'], num = (f, x) => Math.min(f[3], Math.max(f[2], x));
 const O={
 water(){const r=R,none=!r.net;return{h:none?'ฝนพอในเดือนนี้ ไม่ต้องให้น้ำเพิ่ม':`ต้องสูบน้ำ ${fm(r.vol,0)} ลบ.ม. ต่อวัน`,
 k:[['น้ำที่ต้องสูบต่อวัน',fm(r.vol,0),'ลบ.ม.'],['ให้น้ำทุก',none?'ไม่ต้องให้':fm(r.interval,0),none?'ฝนพอ':'วัน'],['อัตราการไหล',fm(r.Q),'ลบ.ม./ชม.']],
@@ -76,9 +78,11 @@ s:[['น้ำที่ต้องระเหย',`${fm(V.wt*1000,0)} × (${fm
 // คำนวณจากค่าที่ครบแล้ว ราคาที่ยังว่างเป็น NaN ผลที่ใช้ราคานั้นจึงขึ้น –
 function run(k, S) {
   V = Object.fromEntries(fields(k).map(f => [f[0], S.tools[k][f[0]] ?? NaN])); if (k === 'water' && V.crop !== 'rice') V.perc = 0;
-  const e = bad[k]?.(V); if (e) { R = null; return { e } } R = A[k](V); return { ...O[k](), R };
+  const e = bad[k]?.(V); if (e) { R = null; return { e } } R = (A[k] || Books[k])(V); return { ...(O[k] || M.O[k])(R, V), R, V };
 }
+// ผลที่ส่งต่อไปหมวดอื่นได้ คืน [ป้ายปุ่ม, หมวด, ค่า]
+const send = (k, c) => { const s = M.SEND[k]; if (!s) return null; const F = Object.fromEntries(fields(s[1]).map(f => [f[0], f])); return [s[0], s[1], Object.fromEntries(Object.entries(s[2](c.R, c.V)).map(([i, x]) => [i, sel(F[i]) ? x : num(F[i], x)]))] };
 const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent };
-const text = (S, c) => [T[sub].name, ...c.k.map(x => `${x[0]}: ${x[1]} ${x[2]}`), '', ...c.w.filter(Boolean).map(x => x.replace(/^\+/, '')), '', 'ค่าที่ใช้', ...shown(sub, S).map(f => { const x = S.tools[sub][f[0]]; return `${f[1]}: ${sel(f) ? f[2].find(q => q[0] === x)[1] : x ?? 'ไม่ได้กรอก'}` }), '', 'ที่มา', ...c.s.map(x => `${x[0]}: ${x[1]} = ${x[2]}`)].map(strip).join('\n');
-return { T, KS, fields, shown, base, norm, labels, ref, req, pull, run, text, sel, months, get sub() { return sub }, set sub(k) { if (T[k]) sub = k } };
+const text = (S, c) => [T[sub].name, strip(c.h), ...c.k.filter(x => x[0]).map(x => `${x[0]}: ${x[1]} ${x[2]}`), '', ...c.w.filter(Boolean).map(x => x.replace(/^\+/, '')), '', 'ค่าที่ใช้', ...shown(sub, S).map(f => { const x = S.tools[sub][f[0]]; return `${f[1]}: ${sel(f) ? f[2].find(q => q[0] === x)[1] : x ?? 'ไม่ได้กรอก'}` }), '', 'ที่มา', ...c.s.map(x => `${x[0]}: ${x[1]} = ${x[2]}`)].map(strip).join('\n');
+return { GROUPS: M.GROUPS, NOTE: M.NOTE, FARM, ZONE, send, T, KS, fields, shown, base, norm, labels, ref, req, pull, run, text, sel, months, get sub() { return sub }, set sub(k) { if (T[k] || k === '' || k === 'refs') sub = k } };
 })();
