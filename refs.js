@@ -18,18 +18,21 @@ const Refs = ((A, B, C) => {
     ['Introduction to Biosystems Engineering (ASABE และ Virginia Tech, 2020)', VT, ['usle', 'soilk', 'spray', 'green', 'thi', 'air', 'cool', 'econ'], 'ex', 'USLE และค่า K, เครื่องพ่นยา, แผ่นเปียกและอากาศชื้น, ความร้อนจำเพาะ, มูลค่าเงินตามเวลา'],
     ['FAO Soils Bulletin 70 ตาราง 33', FAO + 't1765e/t1765e0l.htm', ['usle'], 'val', 'ปัจจัย P และความยาวลาดสูงสุดของการปลูกตามแนวระดับ'],
     ['Soil and Water Research 7 (2012) อ้างกรมพัฒนาที่ดิน (2543)', 'https://swr.agriculturejournals.cz/pdfs/swr/2012/01/02.pdf', ['usle'], 'sec', 'R ของไทย = 0.4669 × ฝนทั้งปี − 12.1415 ไม่ได้เปิดเล่มของกรมพัฒนาที่ดิน'],
-    ['ASABE D497 Agricultural machinery management data', 'https://elibrary.asabe.org/', ['tractor'], 'sec', 'แรงฉุด A B C และตัวคูณเนื้อดิน ตรงกับโปรแกรมอิสระสองชุด ประสิทธิภาพล้อขับสี่บนดินไถแล้วใช้ 0.73 ส่วนตำรา Biosystems อ่านได้ 0.72 สูตรน้ำมันยังไม่ได้เทียบ'],
+    ['ASABE D497 Agricultural machinery management data', 'https://elibrary.asabe.org/', ['tractor'], 'sec', 'แรงฉุด A B C และตัวคูณเนื้อดิน ตรงกับโปรแกรมอิสระสองชุด ประสิทธิภาพล้อขับสี่บนดินไถแล้วใช้ 0.73 ส่วนตำรา Biosystems อ่านได้ 0.72'],
+    ['Virginia Tech Extension 442-073 Predicting Tractor Diesel Fuel Consumption', 'https://vtechworks.lib.vt.edu/server/api/core/bitstreams/05fd465f-a5da-41ff-9742-df7d822208f5/content', ['tractor'], 'ex', 'สูตรน้ำมันดีเซลของ ASABE (0.0434X + 0.019) × แรงม้า PTO แปลงเป็นลิตรและกิโลวัตต์'],
     ['ASABE D245 Moisture relationships', 'https://elibrary.asabe.org/', ['dryer', 'air'], 'sec', 'Modified Henderson ของข้าวเปลือกและข้าวโพดตรงกับโปรแกรมอิสระ ส่วนถั่วเหลืองพบค่า C ต่างกันเล็กน้อย (134.136 กับ 134.58)'],
-    ['เกณฑ์ THI ของ Armstrong (1994)', 'https://extension.umn.edu/agriculture/animals-and-livestock/dairy/heat-stress-in-dairy-cattle', ['thi'], 'sec', 'ช่วง 72, 80 และ 90 ส่วนสมการ THI ยังไม่ได้เทียบต้นฉบับ (NRC 1971)'],
+    ['เกณฑ์ THI ของ Armstrong (1994)', 'https://extension.umn.edu/agriculture/animals-and-livestock/dairy/heat-stress-in-dairy-cattle', ['thi'], 'sec', 'ช่วง 72, 80 และ 90 สมการ THI ของ NRC (1971) พบสองแบบ คือลบ 26 (ใช้ที่นี่) กับลบ 26.8 ผลต่างกันไม่เกิน 0.5 จุด'],
     ['Moody (1966) ความลึกเทียบเท่าของ Hooghoudt', 'https://en.wikipedia.org/wiki/Drainage_equation', ['drain'], 'sec', 'ผลตรงกับโปรแกรมอิสระหนึ่งชุด'],
-    ['ASABE D272 Resistance to airflow', 'https://elibrary.asabe.org/', ['airflow'], 'no', 'ค่าคงที่ a, b ของข้าวเปลือก ข้าวโพด ถั่วเหลือง ควรเทียบกับเล่มมาตรฐานก่อนสั่งซื้อพัดลม'],
-    ['IPCC 2006 เล่ม 4 บทที่ 10', 'https://www.ipcc-nggip.iges.or.jp/public/2006gl/vol4.html', ['biogas'], 'no', 'VS และ Bo ของสัตว์ในเอเชีย ควรเทียบกับเอกสารหรือผลวัดจริงก่อนลงทุน'],
-    ['สูตรฝนใช้การ USDA SCS (แบบเดียวกับ CROPWAT)', 'https://www.fao.org/land-water/databases-and-software/cropwat/en/', ['water'], 'no', 'ฝนที่พืชใช้ได้ต่อเดือน']
+    ['ASABE D272 Resistance to airflow', 'https://elibrary.asabe.org/', ['airflow'], 'no', 'ค่าคงที่ a, b ของข้าวโพดพบตรงกันในแหล่งรอง ส่วนข้าวเปลือกและถั่วเหลืองยังไม่พบ ควรเทียบกับเล่มมาตรฐานก่อนสั่งซื้อพัดลม'],
+    ['IPCC 2006 เล่ม 4 บทที่ 10', 'https://www.ipcc-nggip.iges.or.jp/public/2006gl/vol4.html', ['biogas'], 'no', 'VS และ Bo ของโคนมและสุกรขุนพบตรงกันในแหล่งรอง ส่วนสัตว์อื่นยังไม่พบ ควรเทียบกับเอกสารหรือผลวัดจริงก่อนลงทุน'],
+    ['สูตรฝนใช้การ USDA SCS (แบบเดียวกับ CROPWAT)', 'https://www.fao.org/land-water/databases-and-software/cropwat/en/', ['water'], 'sec', 'ฝนที่พืชใช้ได้ต่อเดือน สูตรตรงกับโปรแกรมอิสระ pyCropWat ไม่ได้เปิดเล่มต้นฉบับ']
   ];
   // เครื่องคิดที่เป็นนิยามหรือเลขพื้นฐาน ไม่มีค่าคงที่จากเอกสาร
-  const SELF = { seed: 'คิดจากระยะปลูก ความงอก และน้ำหนัก 1,000 เมล็ดที่คุณกรอก', store: 'คิดจากปริมาตรทรงกระบอกและกรวย ความหนาแน่นอ้างอิง (579, 721, 772 กก./ลบ.ม.) ยังไม่ได้เทียบกับต้นฉบับ' };
+  const SELF = { seed: 'คิดจากระยะปลูก ความงอก และน้ำหนัก 1,000 เมล็ดที่คุณกรอก', store: 'คิดจากปริมาตรทรงกระบอกและกรวย ความหนาแน่นอ้างอิง 579, 721, 772 กก./ลบ.ม. แปลงจากน้ำหนักมาตรฐานสหรัฐ 45, 56, 60 ปอนด์ต่อบุชเชล' };
   const w41 = { dd: 1.8, wt: 1.2, bar: 6.8, dia: 100, q: 2, ka: 0.8, kb: 0.8, area: 1 }, us = (slope, len) => B.usle({ rain: 1000, slope, len, k: 0.3, c: 1, prac: 'none', area: 1 }).LS;
   const pm = v => B.penman(v).eto, a25 = () => B.air({ t: 25, rh: 50, alt: 0 });
+  // รถ 115.96 แรงม้า PTO ที่สัดส่วนกำลัง X (ปรับความลึกให้ได้กำลังนั้น) แปลงลิตรเป็นแกลลอน
+  const gph = X => { const t = d => A.tractor({ tool: 'disk2', tex: '1', drive: '2wd', ground: 'f', hp: 115.96 / 0.9, speed: 5, width: 2, depth: d, eff: 80, area: 1, hours: 1, diesel: 0, wage: 0 }); return t(X / t(1).load).lph / 3.785412 };
   // [เครื่องคิด, ตัวอย่าง, ที่มา, ค่าในเอกสาร, ค่าที่โปรแกรมได้, หน่วย, ทศนิยม, คลาดได้]
   const EX = [
     ['eto', 'ETo กรุงเทพฯ เดือนเมษายน', 'FAO-56 ตัวอย่าง 17', 5.72, () => pm({ lat: 13 + 44 / 60, alt: 2, J: 105, tmax: 34.8, tmin: 25.6, ea: 2.85, u: 2, n: 8.5, G: 0.14 }), 'มม./วัน', 2, 0.02],
@@ -37,6 +40,8 @@ const Refs = ((A, B, C) => {
     ['water', 'ETo จากอุณหภูมิที่ลียง ฝรั่งเศส', 'FAO-56 ตัวอย่าง 20', 5, () => A.water({ crop: 'maize', stage: 1, soil: 'loam', month: 6, lat: 45.72, tmax: 26.6, tmin: 14.8, rain: 0, eff: 100, area: 1, hours: 1, perc: 0 }).eto, 'มม./วัน', 1, 0.05],
     ['salt', 'น้ำล้างเกลือของข้าวโพด ECw 1.2', 'FAO-29 ตัวอย่าง 3', 0.16, () => B.salt({ crop: 'maize', ecw: 1.2, target: 100, net: 1 }).lr, '', 2, 0.005],
     ['pump', 'ท่อ 50 มม. ไหล 1.6 ลิตร/วินาที C 140', 'FAO Irrigation Manual 7 หัวข้อ 5.2', 1.64, () => C.hw(100, 5.76, 50, 140), 'ม. ต่อ 100 ม.', 2, 0.02],
+    ['tractor', 'น้ำมันดีเซล รถ 115.96 แรงม้า PTO เต็มกำลัง', 'Virginia Tech 442-073 ตาราง 2', 7.236, () => gph(1), 'แกลลอน/ชม.', 2, 0.03],
+    ['tractor', 'น้ำมันดีเซล รถคันเดียวกัน ใช้กำลัง 53.5%', 'Virginia Tech 442-073 ตาราง 2', 4.895, () => gph(0.535), 'แกลลอน/ชม.', 2, 0.03],
     ['drain', 'ระยะท่อระบายน้ำ (เอกสารอ่าน d จากกราฟ)', 'FAO Irrigation Manual 7 ตัวอย่าง 41', 87, () => B.drain(w41).L, 'ม.', 0, 4.5],
     ['runoff', 'ฝน 6 นิ้ว CN 70', 'NRCS NEH 650 รูป 2-9', 2.81, () => B.runoff({ land: 'wood', hsg: 2, p: 152.4, area: 1 }).q / 25.4, 'นิ้ว', 2, 0.01],
     ['usle', 'LS ลาดยาว 61 ม. ชัน 10%', 'Biosystems Engineering บท Soil erosion', 1.94, () => us(10, 61), '', 2, 0.01],
