@@ -37,7 +37,7 @@ function ref(k, i, S) {
   if (k === 'tractor') { const t = A.TOOLS[v.tool]; return t && { width: t.w, depth: t.d, speed: t.s, eff: t.e }[i] } return TYP[k] ? TYP[k][i] : M.ref(k, i, v);
 }
 const shown = (k, S) => fields(k).filter(f => (f[0] !== 'perc' || S.tools.water.crop === 'rice') && !M.hide(k, f[0], S.tools[k]));
-const req = (k, S, opt) => shown(k, S).filter(f => T[k].opt.includes(f[0]) === !!opt).map(f => ({ k: `tools.${k}.${f[0]}`, v: S.tools[k][f[0]] }));
+const req = (k, S, opt) => opt && T[k].mute ? [] : shown(k, S).filter(f => T[k].opt.includes(f[0]) === !!opt).map(f => ({ k: `tools.${k}.${f[0]}`, v: S.tools[k][f[0]] }));
 const bad = { ...M.bad, water: v => v.tmin >= v.tmax && 'อุณหภูมิต่ำสุดต้องต่ำกว่าอุณหภูมิสูงสุด', dryer: v => v.mf >= v.mi ? 'ความชื้นเป้าหมายต้องต่ำกว่าความชื้นเริ่ม' : v.td < v.ta && 'อุณหภูมิลมร้อนต้องไม่ต่ำกว่าอุณหภูมิอากาศ' };
 // ค่าจากโครงการฟาร์ม: คืนเฉพาะช่องที่ฟาร์มมีค่าแล้ว และหมายเหตุถ้ามีส่วนที่ดึงไม่ได้
 const CROP = { rice: 'rice', corn: 'maize', cane: 'cane', cassava: 'cassava', tomato: 'tomato', chili: 'pepper', leaf: 'lettuce', palm: 'palm', rubber: 'rubber' }, WAY = { drip: 'drip', mini: 'mini', spr: 'sprinkler', flood: 'surface' }, TEXOF = { sand: '2', sl: '2', loam: '1', cl: '0', clay: '0' };
@@ -50,7 +50,7 @@ function pull(k, S, z) {
   const F = Object.fromEntries(fields(k).map(f => [f[0], f])); return { v: Object.fromEntries(Object.entries(v).filter(([i, x]) => x != null && x !== '').map(([i, x]) => [i, sel(F[i]) ? x : Math.min(F[i][3], Math.max(F[i][2], x))])), note };
 }
 let R, V, sub = ''; // '' = หน้ารวมเครื่องคิดทั้งหมด
-const FARM = ['water', 'pump', 'tractor', 'dryer', ...Object.keys(M.PULL)], ZONE = ['water', 'pump', 'tractor', 'seed', 'spray', 'runoff', 'usle', 'drain', 'yieldw'], num = (f, x) => Math.min(f[3], Math.max(f[2], x));
+const FARM = ['water', 'pump', 'tractor', 'dryer', ...Object.keys(M.PULL)], ZONE = ['water', 'pump', 'tractor', 'seed', 'spray', 'runoff', 'usle', 'drain', 'yieldw', 'soilw', 'fertig', 'fleet'], num = (f, x) => Math.min(f[3], Math.max(f[2], x));
 const O={
 water(){const r=R,none=!r.net;return{h:none?'ฝนพอในเดือนนี้ ไม่ต้องให้น้ำเพิ่ม':`ต้องสูบน้ำ ${fm(r.vol,0)} ลบ.ม. ต่อวัน`,
 k:[['น้ำที่ต้องสูบต่อวัน',fm(r.vol,0),'ลบ.ม.'],['ให้น้ำทุก',none?'ไม่ต้องให้':fm(r.interval,0),none?'ฝนพอ':'วัน'],['อัตราการไหล',fm(r.Q),'ลบ.ม./ชม.']],
@@ -81,7 +81,7 @@ function run(k, S) {
   const e = bad[k]?.(V); if (e) { R = null; return { e } } R = (A[k] || Books[k])(V); return { ...(O[k] || M.O[k])(R, V), R, V };
 }
 // ผลที่ส่งต่อไปหมวดอื่นได้ คืน [ป้ายปุ่ม, หมวด, ค่า]
-const send = (k, c) => { const s = M.SEND[k]; if (!s) return null; const F = Object.fromEntries(fields(s[1]).map(f => [f[0], f])); return [s[0], s[1], Object.fromEntries(Object.entries(s[2](c.R, c.V)).map(([i, x]) => [i, sel(F[i]) ? x : num(F[i], x)]))] };
+const send = (k, c) => { const s = M.SEND[k]; if (!s) return null; const F = Object.fromEntries(fields(s[1]).map(f => [f[0], f])), v = Object.entries(s[2](c.R, c.V)).filter(([i, x]) => sel(F[i]) ? x : x > 0 && Number.isFinite(x)); return v.length ? [s[0], s[1], Object.fromEntries(v.map(([i, x]) => [i, sel(F[i]) ? x : num(F[i], x)]))] : null };
 const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent };
 const text = (S, c) => [T[sub].name, strip(c.h), ...c.k.filter(x => x[0]).map(x => `${x[0]}: ${x[1]} ${x[2]}`), '', ...c.w.filter(Boolean).map(x => x.replace(/^\+/, '')), '', 'ค่าที่ใช้', ...shown(sub, S).map(f => { const x = S.tools[sub][f[0]]; return `${f[1]}: ${sel(f) ? f[2].find(q => q[0] === x)[1] : x ?? 'ไม่ได้กรอก'}` }), '', 'ที่มา', ...c.s.map(x => `${x[0]}: ${x[1]} = ${x[2]}`)].map(strip).join('\n');
 return { GROUPS: M.GROUPS, NOTE: M.NOTE, FARM, ZONE, send, T, KS, fields, shown, base, norm, labels, ref, req, pull, run, text, sel, months, get sub() { return sub }, set sub(k) { if (T[k] || k === '' || k === 'refs') sub = k } };

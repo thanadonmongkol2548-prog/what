@@ -120,6 +120,68 @@ const Books = ((A, C) => {
     const irr = pv(-0.99) > 0 && pv(10) < 0 ? root(r => -pv(r), -0.99, 10) * 100 : NaN, crf = i ? i * (1 + i) ** v.life / ((1 + i) ** v.life - 1) : 1 / v.life, year = (v.inv - v.sal) * crf + v.sal * i;
     const an = 1 / crf, ben = v.inc * an + v.sal / (1 + i) ** v.life; return { cf, npv, irr, pay: cf > 0 ? v.inv / cf : NaN, disc, crf, year, need: year + v.exp, bc: ben / (v.inv + v.exp * an) };
   }
-  return { patm, penman, eto, CROPS, having, yieldw, SARS, salt, npsh, LINING, channel, WEIRS, weir, LAND, HSG, runoff, PRAC, pfac, usle, STRUC, PERM, soilk, eqd, drain, seed, spray, GRAIN, airflow, store, air, cool, thiOf, HEAT, thi, green, HERD, biogas, econ };
+
+  /* ---------- น้ำในดิน การให้น้ำ บ่อ และท่อ ---------- */
+  function soilw(v) { const g = (v.wet - v.dry) / v.dry, th = g * v.bd * 100, tot = (v.fc - v.pwp) * v.root * 10, def = Math.max(0, (v.fc - th) * v.root * 10), use = def / tot * 100, mm = def / v.eff * 100, vol = mm * 1.6 * v.area; return { g: g * 100, th, tot, def, use, mm, vol, hours: vol / v.q } }
+  // DU = เฉลี่ยหนึ่งในสี่ที่น้อยที่สุด ÷ เฉลี่ยทั้งหมด, CU ของ Christiansen
+  function unif(v) { const a = Object.keys(v).filter(k => /^c\d+$/.test(k) && Number.isFinite(v[k])).map(k => v[k]).sort((x, y) => x - y), m = a.reduce((x, y) => x + y, 0) / a.length, q = a.slice(0, Math.max(1, Math.round(a.length / 4))), low = q.reduce((x, y) => x + y, 0) / q.length; return { a, m, low, du: low / m * 100, cu: (1 - a.reduce((x, y) => x + Math.abs(y - m), 0) / (m * a.length)) * 100, mult: m / low, min: a[0], max: a[a.length - 1] } }
+  // [เนื้อธาตุ %, ละลายได้ กรัม/ลิตร] FAO Irrigation Manual 9 ตาราง 22
+  const FERT = { urea: { n: 'ยูเรีย 46-0-0 (คิดเป็น N)', p: 46, s: 1100 }, as: { n: 'แอมโมเนียมซัลเฟต 21-0-0 (N)', p: 21, s: 710 }, an: { n: 'แอมโมเนียมไนเตรต 34.5-0-0 (N)', p: 34.5, s: 1190 }, kn: { n: 'โพแทสเซียมไนเตรต 13-0-46 (K₂O)', p: 46, s: 320 }, map: { n: 'โมโนแอมโมเนียมฟอสเฟต 14-61-0 (P₂O₅)', p: 61, s: 230 }, own: { n: 'ปุ๋ยอื่น กรอกตามฉลาก' } };
+  function fertig(v) { const per = v.ppm / v.pct * 100, vol = v.q * v.hours, kg = per * vol / 1000, need = kg * 1000 / v.sol; return { per, vol, kg, need, rate: v.tank / v.inj, gl: kg * 1000 / v.tank, rai: kg / v.area } }
+  // ค้อนน้ำ FAO Irrigation Manual 5 สมการ 10 (ปิดช้า) และ 11 (ปิดทันที)  e = kPa
+  const WALL = { upvc: { n: 'uPVC', e: 0.28e7 }, steel: { n: 'เหล็ก', e: 21e7 }, conc: { n: 'คอนกรีต', e: 2.1e7 } };
+  function hammer(v) { const V = v.q / 3600 / (Math.PI * (v.dia / 1000) ** 2 / 4), E = WALL[v.mat].e, f = Math.sqrt(E / (E + 294000 * v.dia / v.t)), fast = 1423 * V * f, slow = 0.07 * V * v.len * 3.28 ** 2 / v.ts * 6.894757, a = 1423 * f, up = Math.min(fast, slow) / 100; return { V, a, fast: fast / 100, slow: slow / 100, up, max: v.ps + up, tc: 2 * v.len / a, safe: slow / 100 > v.pr - v.ps && v.pr > v.ps ? slow * v.ts / 100 / (v.pr - v.ps) : v.ts } }
+  const ram = v => { const q = v.eff / 100 * v.qs * v.hs / v.hd; return { q, day: q * 1.44, waste: v.qs - q, lo: Math.max(3 * v.hs, 0.1 * v.dia), hi: 7 * v.hs } };
+  function well(v) { const s = v.pwl - v.swl, sc = v.q / s, dd = v.want / sc, dyn = v.swl + dd, set = dyn + v.sub; return { s, sc, dd, dyn, set, max: Math.max(0, (v.depth - v.sub - v.swl) * sc) } }
+  const PIPES = { conc: { n: 'คอนกรีต' }, cmp: { n: 'เหล็กลูกฟูก' } }, INLET = { sq: { n: 'เสมอกำแพง ขอบเหลี่ยม', k: 0.5 }, rd: { n: 'ขอบมนลบมุมดี', k: 0.08 }, pr: { n: 'ปลายท่อยื่นออกมา', k: 0.9 } };
+  // ความเร็วที่ดินทนได้ ม./วินาที (FAO x5744e ตาราง 3)
+  const BED = { sand: { n: 'ทรายหยาบ ดินทรายเบา', v: 0.5 }, sl: { n: 'ดินร่วนปนทราย', v: 0.8 }, loam: { n: 'ดินร่วน ดินตะกอน', v: 0.9 }, cl: { n: 'ดินร่วนเหนียว', v: 1 }, clay: { n: 'ดินเหนียวแข็ง กรวด', v: 1.4 } }, DIAS = [0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.5];
+  // ท่อไหลเต็ม: คอนกรีตใช้ λ 0.03 ตามเอกสาร ลูกฟูกแปลงจากแมนนิง n 0.024
+  function culvert(v) { const at = D => { const lam = v.mat === 'conc' ? 0.03 : 8 * 9.81 * 0.024 ** 2 / (D / 4) ** (1 / 3), A = Math.PI * D * D / 4, c = 1 / Math.sqrt(INLET[v.inlet].k + lam * v.len / D + 1), u = c * Math.sqrt(2 * 9.81 * v.h); return { D, c, u, q: u * A * v.nb } }, all = DIAS.map(at), p = all.find(x => x.q >= v.q) || null, l = p || all[all.length - 1], u = v.q / (v.nb * Math.PI * l.D ** 2 / 4); return { at, all, p, l, u, prot: 2.2 * Math.min(u, l.u) / BED[v.bed].v } }
+  function empty(v) { const A2 = Math.PI * (v.dia / 1000) ** 2 / 4, A1 = v.area * 1600, t = h => 0.75 * A1 / A2 * (Math.sqrt(v.h1) - Math.sqrt(h)) / 3600; return { A1, A2, hours: t(v.h2), vol: A1 * (v.h1 - v.h2), half: t((v.h1 + v.h2) / 2), at: d => 0.75 * A1 / (Math.PI * (d / 1000) ** 2 / 4) * (Math.sqrt(v.h1) - Math.sqrt(v.h2)) / 3600 } }
+
+  /* ---------- ไฟฟ้า ---------- */
+  // ความต้านทานตัวนำที่ 75°C โอห์ม·มม²/ม. จากค่าที่ 20°C ของ IEC 60028 (0.01724) และ 60889 (0.02826)
+  const WIRE = { cu: { n: 'ทองแดง', r: 0.017241 * (1 + 0.00393 * 55) }, al: { n: 'อะลูมิเนียม', r: 0.028264 * (1 + 0.00403 * 55) } }, SQ = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240];
+  function cable(v) { const p = v.kw * 1000 / (v.me / 100), I = p / ((v.ph === '3' ? Math.sqrt(3) : 1) * v.volt * v.pf), at = s => { const R = WIRE[v.mat].r / s, d = (v.ph === '3' ? Math.sqrt(3) : 2) * v.len * R * I; return { s, d, pc: d / v.volt * 100, loss: (v.ph === '3' ? 3 : 2) * I * I * R * v.len / 1000 } }, all = SQ.map(at), pick = all.find(x => x.pc <= v.lim) || null; return { I, kva: p / v.pf / 1000, at, all, pick, l: pick || all[all.length - 1] } }
+
+  /* ---------- งานดินและโครงสร้าง ---------- */
+  // ดินฟู % (FAO x5744e ตาราง 2)
+  const SWELL = { clay: { n: 'ดินเหนียว', s: 40 }, loam: { n: 'ดินร่วน', s: 25 }, sand: { n: 'ทราย กรวด', s: 12 } };
+  function pondx(v) { const side = d => (v.L - 2 * v.z * d) * (v.W - 2 * v.z * d), A = v.L * v.W, B = side(v.d), pr = (a, m, b, d) => (a + 4 * m + b) / 6 * d, V = pr(A, side(v.d / 2), B, v.d), wd = v.d - v.fb, water = pr(side(v.fb), side((v.fb + v.d) / 2), B, wd), loose = V * (1 + v.sw / 100); return { A, B, V, va: (A + B) / 2 * v.d, water, loose, trips: Math.ceil(loose / v.truck), cost: V * v.price, bl: v.L - 2 * v.z * v.d, bw: v.W - 2 * v.z * v.d, wa: side(v.fb) } }
+  function dike(v) { const h = v.wd + v.fb, ch = h / (1 - v.sa / 100), base = v.top + ch * (v.sd + v.sw), sec = (v.top + base) / 2 * ch; return { h, ch, base, sec, vol: sec * v.len, fin: (v.top + v.top + h * (v.sd + v.sw)) / 2 * h * v.len } }
+  // ส่วนผสมปูน:ทราย:หิน และจำนวนถุงต่อ ลบ.ม. จาก FAO S1250E ตาราง 3.13
+  const MIX = { m124: { n: '1 : 2 : 4', s: 2, g: 4, b: 5.7 }, m1153: { n: '1 : 1.5 : 3', s: 1.5, g: 3, b: 7.3 }, m123: { n: '1 : 2 : 3', s: 2, g: 3, b: 6.7 }, m135: { n: '1 : 3 : 5', s: 3, g: 5, b: 4.4 }, m136: { n: '1 : 3 : 6 (เทรองพื้น)', s: 3, g: 6, b: 4 } };
+  function conc(v) { const m = MIX[v.mix], V = v.area * v.th / 100, tot = V * (1 + 0.3 + v.waste / 100), one = tot / (m.s + m.g), bags = one * 1000 / 37; return { V, tot, one, bags, buy: Math.ceil(bags - 1e-9), sand: one * m.s, stone: one * m.g, chk: m.b * V * (1 + v.waste / 100), agg: v.th * 10 / 4, cost: Math.ceil(bags - 1e-9) * v.pc + one * m.s * v.ps + one * m.g * v.pg } }
+  // คานช่วงเดียว รับน้ำหนักแผ่สม่ำเสมอ  หน่วย N, mm
+  const BEAMS = { rect: { n: 'สี่เหลี่ยมตัน เช่น ไม้' }, sec: { n: 'เหล็กรูปพรรณ ใช้ค่าจากตาราง' } };
+  function beam(v) { const w = (v.load * v.sp + v.self) * 9.81 / 1000, L = v.len * 1000, r = v.type === 'rect', Z = r ? v.b * v.h ** 2 / 6 : v.Z * 1e3, I = r ? v.b * v.h ** 3 / 12 : v.I * 1e4, A = r ? v.b * v.h : v.Aw * 100, M = w * L * L / 8, Q = w * L / 2, fb = M / Z, fv = (r ? 1.5 : 1) * Q / A, d = 5 * w * L ** 4 / (384 * v.E * I), da = L / +v.lim, u = [fb / v.fb, fv / v.fv, d / da].map(x => x * 100); return { w, M: M / 1e6, Q: Q / 1000, fb, fv, d, da, u, use: Math.max(...u), Zr: M / v.fb / 1000, Ir: 5 * w * L ** 4 / (384 * v.E * da) / 1e4 } }
+
+  /* ---------- เครื่องจักร ---------- */
+  function mcost(v) { const dep = (v.price - v.sal) / v.life, int = (v.price + v.sal) / 2 * v.rate / 100, fix = dep + int + v.ins, op = v.rep + v.fuel + v.wage, hr = fix / v.hours + op, rai = hr / v.cap, vr = op / v.cap; return { dep, int, fix, fh: fix / v.hours, op, hr, rai, vr, be: v.hire > vr ? fix / (v.hire - vr) : NaN, area: v.hours * v.cap, at: a => fix / a + vr, no: v.hire <= vr } }
+  function fleet(v) { const cap = v.speed * v.w * v.eff / 1000 * 6.25, hrs = v.days * v.hd, one = cap * hrs; return { cap, hrs, one, n: Math.ceil(v.area / one - 1e-9), w: v.area / hrs / (v.speed * v.eff / 1000 * 6.25), day: v.area / cap / v.hd, need: v.area / hrs } }
+  function belt(v) { const d2 = v.mode === 'n' ? v.d2 : v.n1 * v.d1 / v.n2, n2 = v.mode === 'n' ? v.n1 * v.d1 / v.d2 : v.n2, D = Math.max(v.d1, d2), d = Math.min(v.d1, d2); return { d2, n2, ratio: v.n1 / n2, L: 2 * v.c + Math.PI / 2 * (D + d) + (D - d) ** 2 / (4 * v.c), u: Math.PI * v.d1 / 1000 * v.n1 / 60, wrap: 180 - 2 * Math.asin(Math.min(1, (D - d) / (2 * v.c))) * 180 / Math.PI, t1: 9549.3 * v.kw / v.n1, t2: 9549.3 * v.kw / n2, D, d } }
+  function loss(v) { const sh = v.c - v.b, inn = v.a - sh, at = v.d + v.e - v.b, y = v.a / v.m2 * 1.6; return { y, pre: v.b / (v.a + v.b) * 100, sh: sh / v.a * 100, th: v.e / inn * 100, se: (v.d - v.c) / inn * 100, tot: at / v.a * 100, kg: at / v.m2 * 1.6, baht: at / v.m2 * 1.6 * v.price, got: y - at / v.m2 * 1.6 } }
+
+  /* ---------- น้ำหนัก อาหารสัตว์ คอก ปุ๋ยหมัก หน่วย ---------- */
+  function shrink(v) { const w2 = v.wt * (100 - v.m1) / (100 - v.m2), out = w2 * (1 - v.ls / 100), wet = v.wt * v.pw, dry = out * v.pd - v.wt * v.cost; return { w2, out, water: v.wt - w2, pc: (1 - out / v.wt) * 100, d1: v.m1 / (100 - v.m1) * 100, d2: v.m2 / (100 - v.m2) * 100, wet, dry, gain: dry - wet, be: (v.pw + v.cost) * v.wt / out } }
+  function feed(v) { const hi = (v.cp - v.a) / (v.b - v.a), lo = 1 - hi; return { hi: hi * 100, lo: lo * 100, kh: hi * v.tot, kl: lo * v.tot, x: v.b - v.cp, y: v.cp - v.a, kg: hi * v.pb + lo * v.pa } }
+  // ความร้อนไก่เนื้อ (CIGR 2002) และลมที่ต้องระบาย
+  function vent(v) { const tot = 10.62 * v.kg ** 0.75 * v.n, sen = (0.61 * (1000 + 20 * (20 - v.ti)) - 0.228 * v.ti ** 2) * tot / 1000, kw = sen / 1000 + v.ex, V = kw / (1.2 * 2.8e-4 * (v.ti - v.to)); return { tot: tot / 1000, sen: sen / 1000, kw, V, fans: Math.ceil(V / v.fan - 1e-9), u: V / 3600 / v.sec, bird: V / v.n, at: d => kw / (1.2 * 2.8e-4 * d) } }
+  // ผสมสองวัตถุดิบตามน้ำหนักแห้งให้ได้ C:N ที่ต้องการ
+  function compost(v) { const k = v.xn * (v.cn - v.xc) / (v.yn * (v.yc - v.cn)), dx = v.wx * (1 - v.xm / 100), dy = dx * k, wy = dy / (1 - v.ym / 100), wet = v.wx + wy, mm = (1 - (dx + dy) / wet) * 100, water = (dx + dy) / (1 - v.mt / 100) - wet; return { px: 100 / (1 + k), py: 100 * k / (1 + k), dx, dy, wy, wet, mm, water, tot: wet + Math.max(0, water), n: (dx * v.xn + dy * v.yn) / (dx + dy) } }
+  const UNITS = {}, unitSet = (g, list) => list.forEach(([k, n, f]) => UNITS[k] = { n: `${n} · ${g}`, s: n, g, f });
+  unitSet('พื้นที่', [['rai', 'ไร่', 1600], ['ngan', 'งาน', 400], ['wa2', 'ตารางวา', 4], ['m2', 'ตารางเมตร', 1], ['ha', 'เฮกตาร์', 1e4], ['acre', 'เอเคอร์', 4046.8564224]]);
+  unitSet('ความยาว', [['m', 'เมตร', 1], ['wa', 'วา', 2], ['sen', 'เส้น', 40], ['inch', 'นิ้ว', 0.0254], ['ft', 'ฟุต', 0.3048], ['km', 'กิโลเมตร', 1000]]);
+  unitSet('ปริมาตร', [['m3', 'ลูกบาศก์เมตร', 1000], ['l', 'ลิตร', 1], ['gal', 'แกลลอนสหรัฐ', 3.785411784], ['thang', 'ถัง (20 ลิตร)', 20], ['kwian', 'เกวียน (2,000 ลิตร)', 2000]]);
+  unitSet('น้ำหนัก', [['t', 'ตัน', 1000], ['kg', 'กิโลกรัม', 1], ['lb', 'ปอนด์', 0.45359237], ['hap', 'หาบหลวง (60 กก.)', 60]]);
+  unitSet('อัตราการไหล', [['m3h', 'ลบ.ม./ชม.', 1], ['ls', 'ลิตร/วินาที', 3.6], ['lm', 'ลิตร/นาที', 0.06], ['cms', 'ลบ.ม./วินาที', 3600], ['gpm', 'แกลลอนสหรัฐ/นาที', 0.2271247]]);
+  unitSet('แรงดัน', [['bar', 'บาร์', 100], ['kpa', 'กิโลปาสคาล', 1], ['mw', 'เมตรน้ำ', 9.80665], ['psi', 'psi', 6.894757], ['ksc', 'กก./ตร.ซม.', 98.0665]]);
+  unitSet('กำลัง', [['kw', 'กิโลวัตต์', 1], ['hp', 'แรงม้า (hp)', 0.7456999], ['ps', 'แรงม้าเมตริก (PS)', 0.73549875], ['btu', 'BTU/ชม.', 0.000293071], ['tr', 'ตันความเย็น', 3.516853]]);
+  unitSet('อัตราต่อพื้นที่', [['kgrai', 'กก./ไร่', 6.25], ['kgha', 'กก./เฮกตาร์', 1], ['tha', 'ตัน/เฮกตาร์', 1000], ['lbac', 'ปอนด์/เอเคอร์', 1.120851]]);
+  unitSet('ความลึกน้ำ', [['mm', 'มิลลิเมตร', 1], ['m3rai', 'ลบ.ม./ไร่', 0.625], ['m3ha', 'ลบ.ม./เฮกตาร์', 0.1]]);
+  const unit = v => { const u = UNITS[v.u], b = v.x * u.f; return { u, to: Object.values(UNITS).filter(y => y.g === u.g && y !== u).map(y => [y.s, b / y.f]) } };
+  return { patm, penman, eto, CROPS, having, yieldw, SARS, salt, npsh, LINING, channel, WEIRS, weir, LAND, HSG, runoff, PRAC, pfac, usle, STRUC, PERM, soilk, eqd, drain, seed, spray, GRAIN, airflow, store, air, cool, thiOf, HEAT, thi, green, HERD, biogas, econ,
+    soilw, unif, FERT, fertig, WALL, hammer, ram, well, PIPES, INLET, BED, culvert, empty, WIRE, cable, SWELL, pondx, dike, MIX, conc, BEAMS, beam, mcost, fleet, belt, loss, shrink, feed, vent, compost, UNITS, unit };
 })(globalThis.Agri || Agri, globalThis.Calc || Calc);
 if (typeof module !== 'undefined') module.exports = Books;
