@@ -1,9 +1,16 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ผังแปลงและระบบน้ำ</title>
+<title>Farmerror</title>
 <meta name="description" content="วางผังแปลง ออกแบบระบบน้ำ ปุ๋ย เครื่องจักร โซลาร์ปั๊ม และเครื่องคิดงานน้ำพืช ปั๊ม รถไถ อบเมล็ด สำหรับวิศวกรรมเกษตร">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://zvjcvoxyvxvsjgbcvvat.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; connect-src https://zvjcvoxyvxvsjgbcvvat.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Farmerror">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#e8e6e5">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#131313">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e8e6e5,#131313);--card:light-dark(#fbfafa,#1e1e1e);--ink:light-dark(#0f0f10,#f3f2f0);--mut:light-dark(#605e5c,#aaa7a3);--line:light-dark(#e2e0de,#343332);--soft:light-dark(#efedec,#292828);--k2:light-dark(#dddbd9,#2a2a29);--k3:light-dark(#cecbc6,#383735);--blk:light-dark(#0d0d0e,#f0efec);--on:light-dark(#fff,#111);--onm:light-dark(#b1afac,#55524e);--land:light-dark(#efedec,#191919);--farm:light-dark(#fff,#262626);--water:light-dark(#1773a3,#63b9e4);--hot:light-dark(#c2410c,#ff9068);--sh:0 1px 2px #0000000a,0 10px 28px #0000000d}
@@ -84,7 +91,7 @@ details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;alig
 .chip.st{min-height:0;color:var(--ink)}.chip.st[data-s=ok]::before{background:#2f9e62}.chip.st[data-s=bad]::before{background:var(--hot)}
 dialog{border:0;border-radius:24px;padding:24px;width:min(480px,calc(100vw - 24px));max-height:86vh;overflow:auto;background:var(--card);color:var(--ink);box-shadow:0 30px 80px #0005}dialog::backdrop{background:#0007}dialog form{display:grid;gap:12px;margin-top:14px}dialog form button{justify-content:center}.pl{list-style:none;margin:10px 0;padding:0}.pl li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.pl .o{flex:1;background:none;border-radius:12px;padding:6px 10px;display:block;text-align:left}.pl .o:hover{background:var(--soft)}.pl small{display:block;color:var(--mut);font-weight:400}.pl [aria-current]{background:var(--soft)}
 </style></head><body><div id="app">
-<header id="hd"><div id="brand"><span><svg class="ic" viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 7-8 7zM12 15c0-3-2-6-7-6 0 4 3 6 7 6z"/></svg></span><div><input id="pname" aria-label="ชื่อโครงการ" maxlength="80"><small>วางแปลงและออกแบบระบบน้ำ</small></div></div>
+<header id="hd"><div id="brand"><span><svg class="ic" viewBox="0 0 24 24"><path d="M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 7-8 7zM12 15c0-3-2-6-7-6 0 4 3 6 7 6z"/></svg></span><div><input id="pname" aria-label="ชื่อโครงการ" maxlength="80"><small>Farmerror</small></div></div>
 <nav role="tablist"><button role="tab" data-t="dash">ภาพรวม</button><button role="tab" data-t="plan">ผังแปลง</button><button role="tab" data-t="water">ระบบน้ำ</button><button role="tab" data-t="balance">สมดุลน้ำ</button><button role="tab" data-t="fert">ปุ๋ย</button><button role="tab" data-t="mach">เครื่องจักร</button><button role="tab" data-t="solar">โซลาร์ปั๊ม</button><button role="tab" data-t="boq">วัสดุและงบ</button><button role="tab" data-t="tools">เครื่องคิดงาน</button></nav>
 <div id="rail" role="toolbar" aria-label="เครื่องมือโครงการ">
 <button id="undo" title="เลิกทำ" aria-label="เลิกทำ"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
